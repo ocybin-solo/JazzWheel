@@ -619,6 +619,16 @@
         <!-- TAB 2: TONE -->
         <div id="tab-tone" class="tab-pane">
           <div class="opt-group">
+            <div class="opt-group-title">Editing Tone For</div>
+            <div class="pill-row" id="tone-target-row">
+              <button class="pill-btn" data-tone-target="notes" type="button">Notes (plucks)</button>
+              <button class="pill-btn" data-tone-target="chords" type="button">Chords (held)</button>
+              <button class="pill-btn" id="tone-copy-btn" type="button">Copy to the other</button>
+            </div>
+            <p class="hint-text">Notes and chords each keep their own tone. The presets and Sine Shaper below change whichever one is selected here.</p>
+          </div>
+
+          <div class="opt-group">
             <div class="opt-group-title">Tone Presets</div>
             <div class="pill-row" id="tone-preset-row">
               <button class="pill-btn" data-tone="harp" type="button">Warm Harp (Default)</button>
@@ -649,7 +659,7 @@
               <li><strong>Hold Any Chord (Pivot Modulate):</strong> Press and hold a chord slice for 0.4s to open the Pivot Wheel—slide onto any matching key and release to modulate, or release in place on <em>CANCEL</em>.</li>
               <li><strong>Center Hub (Key &amp; Scale):</strong> Touch the center hub and drag outward across Major, Natural Minor, Harmonic Minor, or Melodic Minor around the Circle of Fifths.</li>
               <li><strong>Right Fretboard (Strum):</strong> Every column shows its notes as letter + scale degree (relative to the key). Slide vertically to strum across octaves, or horizontally to switch voicings (Triad, 7th, 9th, 13th, Dim7, Aug, Sus4, Shell, 6th, Add9, Rootless, or Scale). Reorder or toggle columns in Options.</li>
-              <li><strong>Chord Columns:</strong> Add a &ldquo;Chord&rdquo; column in Options. Press and hold a row to sustain the chord &mdash; each row is an inversion (Root, 1st, 2nd, 3rd). Slide up or down to change inversion. Press a second chord while holding the first, then lift the first: the sound glides to the second. Change chords on the wheel while holding and the notes glide to the new chord. A free finger can still pluck the strum columns. Chord tone follows the Sine Shaper (attack, harmonics, shimmer; decay sets the release).</li>
+              <li><strong>Chord Columns:</strong> Add a &ldquo;Chord&rdquo; column in Options. Press and hold a row to sustain the chord &mdash; each row is an inversion (Root, 1st, 2nd, 3rd). Slide up or down to change inversion. Press a second chord while holding the first, then lift the first: the sound glides to the second. Change chords on the wheel while holding and the notes glide to the new chord. Free fingers can still pluck the strum columns, as many at once as your screen reports. Chords and notes keep separate tones: pick which one you are editing at the top of the Tone tab. Chord tone uses attack, harmonics and shimmer, and decay sets the release.</li>
             </ul>
           </div>
 
@@ -675,7 +685,7 @@
   <div id="shaper-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Sine Shaper">
     <div class="modal-card shaper-card">
       <div class="modal-header">
-        <h2>Sine Shaper</h2>
+        <h2>Sine Shaper <span id="shaper-target-label" style="font-size:12px; font-weight:600; color:#38bdf8;"></span></h2>
         <div style="display:flex; gap:8px;">
           <button id="apply-shaper-btn" class="pill-btn accent" style="padding:5px 12px;" type="button">Use Tone &amp; Back</button>
           <button id="close-shaper-btn" class="icon-close" type="button">Close</button>
@@ -859,14 +869,15 @@
       activeFret: 0,                            // index into getVisibleFrets()
       octavesPerColumn: 3,                      // 1 to 4 octaves (+ top octave root cap)
       toneKey: 'harp',
-      tone: { ...TONE_PRESETS.harp },
+      tone: { ...TONE_PRESETS.harp },            // tone for strummed/plucked notes
+      chordToneKey: 'harp',
+      chordTone: { ...TONE_PRESETS.harp },       // tone for held chords (independent)
+      toneTarget: 'notes',                       // which tone the Options > Tone tab is editing
       pickerMode: null,
       hoverRootIndex: 0,
       hoverScaleKey: null,
       hoverPivotIdx: -1,
-      lastStrumString: -1,
       activeStrings: new Map(),
-      strumPointerId: null,
       wheelPointerId: null,
       onParallel: false,
       pivot: null,
@@ -1586,6 +1597,8 @@
     const strumCanvas = document.getElementById('strum-canvas');
     const sCtx = strumCanvas.getContext('2d');
     let strumAnimating = false;
+    // Every finger on a strum column is tracked on its own: pointerId -> { col, last }
+    const strumPointers = new Map();
 
     function getStrumGeometry(w, h, stringCount) {
       const padTop = 32;
@@ -1681,7 +1694,7 @@
       const ctx = ensureAudio();
       const now = ctx.currentTime;
       const notes = getChordRows(fretId)[row].notes;
-      const tone = chordToneSettings(state.tone);
+      const tone = chordToneSettings(state.chordTone);
       const wave = ctx.createPeriodicWave(tone.real, tone.imag);
       const level = CHORD_LEVEL_SUM / notes.length;
 
@@ -1869,10 +1882,11 @@
       else state.activeFret = Math.min(state.activeFret, visibleFrets.length - 1);
 
       const fretW = w / visibleFrets.length;
+      const touchedCols = new Set([...strumPointers.values()].map(sp => sp.col));
 
       visibleFrets.forEach((fret, idx) => {
         const fx = idx * fretW;
-        const isCurrent = !fret.chord && idx === state.activeFret;
+        const isCurrent = !fret.chord && (idx === state.activeFret || touchedCols.has(idx));
         sCtx.fillStyle = isCurrent
           ? 'rgba(56, 189, 248, 0.13)'
           : (idx % 2 === 0 ? '#131722' : '#161b28');
@@ -1902,7 +1916,7 @@
       visibleFrets.forEach((fret, idx) => {
         if (fret.chord) return;
         const fx = idx * fretW;
-        const isActiveCol = idx === state.activeFret;
+        const isActiveCol = idx === state.activeFret || touchedCols.has(idx);
         const { notes, patternLen } = getArpeggioNotes(fret.id);
         const stringCount = notes.length;
         const { padTop, stepY } = getStrumGeometry(w, h, stringCount);
@@ -1914,7 +1928,7 @@
           const noteIdx = stringCount - 1 - i; // Highest pitch at top, lowest at bottom
           const y = padTop + i * stepY;
           const isOctaveRoot = (noteIdx % patternLen) === 0;
-          const lastHit = isActiveCol ? (state.activeStrings.get(noteIdx) || 0) : 0;
+          const lastHit = state.activeStrings.get(idx + ':' + noteIdx) || 0;
           const glow = Math.max(0, 1 - (now - lastHit) / 450);
 
           sCtx.beginPath();
@@ -1993,16 +2007,17 @@
       }
     }
 
-    function triggerStrumAt(x, y) {
+    function triggerStrumAt(x, y, sp) {
       const rect = strumCanvas.getBoundingClientRect();
       const visibleFrets = getVisibleFrets();
       const fretW = rect.width / visibleFrets.length;
-      const newFret = Math.max(0, Math.min(visibleFrets.length - 1, Math.floor(x / fretW)));
-      // Sliding across a chord column keeps the last strum column active
-      if (!visibleFrets[newFret].chord && newFret !== state.activeFret) {
-        state.activeFret = newFret;
-      }
-      const { notes } = getActiveArpeggioNotes();
+      const hoverCol = Math.max(0, Math.min(visibleFrets.length - 1, Math.floor(x / fretW)));
+      // Sliding across a chord column keeps this finger on its last strum column
+      if (!visibleFrets[hoverCol].chord) sp.col = hoverCol;
+      if (sp.col === null || !visibleFrets[sp.col] || visibleFrets[sp.col].chord) return;
+      state.activeFret = sp.col;
+
+      const { notes } = getArpeggioNotes(visibleFrets[sp.col].id);
       const stringCount = notes.length;
       if (stringCount === 0) return;
       const { padTop, stepY } = getStrumGeometry(rect.width, rect.height, stringCount);
@@ -2011,10 +2026,11 @@
       const rowIdx = Math.max(0, Math.min(stringCount - 1, Math.round((clampedY - padTop) / stepY)));
       const noteIdx = stringCount - 1 - rowIdx;
 
-      if (state.lastStrumString !== noteIdx) {
-        state.lastStrumString = noteIdx;
+      if (sp.last !== noteIdx || sp.lastCol !== sp.col) {
+        sp.last = noteIdx;
+        sp.lastCol = sp.col;
         pluckNote(notes[noteIdx], 0.8);
-        state.activeStrings.set(noteIdx, performance.now());
+        state.activeStrings.set(sp.col + ':' + noteIdx, performance.now());
       }
       drawStrumPad();
     }
@@ -2030,29 +2046,27 @@
         beginChordTouch(e, downFrets[downCol], e.clientY - downRect.top);
         return;
       }
-      if (state.strumPointerId !== null) return;
-      state.strumPointerId = e.pointerId;
-      strumCanvas.setPointerCapture(e.pointerId);
-      state.lastStrumString = -1;
-      const rect = strumCanvas.getBoundingClientRect();
-      triggerStrumAt(e.clientX - rect.left, e.clientY - rect.top);
+      if (strumPointers.has(e.pointerId)) return;
+      const sp = { col: null, last: -1, lastCol: -1 };
+      strumPointers.set(e.pointerId, sp);
+      try { strumCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      triggerStrumAt(e.clientX - downRect.left, e.clientY - downRect.top, sp);
     });
 
     strumCanvas.addEventListener('pointermove', (e) => {
       if (findChordTouch(e.pointerId)) { moveChordTouch(e); return; }
-      if (e.buttons === 0 && e.pointerType === 'mouse') return;
-      if (e.pointerId !== state.strumPointerId && e.pointerType !== 'mouse') return;
+      const sp = strumPointers.get(e.pointerId);
+      if (!sp) return;
       const rect = strumCanvas.getBoundingClientRect();
-      triggerStrumAt(e.clientX - rect.left, e.clientY - rect.top);
+      triggerStrumAt(e.clientX - rect.left, e.clientY - rect.top, sp);
     });
 
     function handleStrumPointerUp(e) {
       if (findChordTouch(e.pointerId)) { endChordTouch(e.pointerId); return; }
-      if (e.pointerId !== state.strumPointerId) return;
-      state.strumPointerId = null;
-      state.lastStrumString = -1;
-      drawStrumPad();
+      if (strumPointers.delete(e.pointerId)) drawStrumPad();
     }
+
+    window.addEventListener('blur', () => { strumPointers.clear(); });
 
     strumCanvas.addEventListener('pointerup', handleStrumPointerUp);
     strumCanvas.addEventListener('pointercancel', handleStrumPointerUp);
@@ -2256,17 +2270,45 @@
       });
     });
 
+    // Notes and chords each have their own tone; toneTarget says which one the Tone tab edits
+    function toneKeysFor(target) {
+      return target === 'chords'
+        ? { key: 'chordToneKey', tone: 'chordTone' }
+        : { key: 'toneKey', tone: 'tone' };
+    }
+
+    function previewChordTone() {
+      const v = startChordVoice('cTriad', 0);
+      setTimeout(() => releaseChordVoice(v), 750);
+    }
+
     // Tone preset buttons
     document.querySelectorAll('[data-tone]').forEach(btn => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.tone;
         if (key === 'custom') return;
-        state.toneKey = key;
-        state.tone = { ...TONE_PRESETS[key] };
+        const tk = toneKeysFor(state.toneTarget);
+        state[tk.key] = key;
+        state[tk.tone] = { ...TONE_PRESETS[key] };
         syncOptionsUI();
-        // Quick preview pluck of current chord root
-        pluckNote(60 + (state.rootIndex % 12), 0.7);
+        if (state.toneTarget === 'chords') previewChordTone();
+        else pluckNote(60 + (state.rootIndex % 12), 0.7);
       });
+    });
+
+    document.querySelectorAll('[data-tone-target]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.toneTarget = btn.dataset.toneTarget;
+        syncOptionsUI();
+      });
+    });
+
+    document.getElementById('tone-copy-btn').addEventListener('click', () => {
+      const from = toneKeysFor(state.toneTarget);
+      const to = toneKeysFor(state.toneTarget === 'chords' ? 'notes' : 'chords');
+      state[to.key] = state[from.key];
+      state[to.tone] = { ...state[from.tone] };
+      syncOptionsUI();
     });
 
     function syncOptionsUI() {
@@ -2286,16 +2328,22 @@
         btn.classList.toggle('active', Number(btn.dataset.octaves) === state.octavesPerColumn);
       });
 
-      // Tone preset highlights
+      // Tone preset highlights (for whichever tone is being edited)
+      const tk = toneKeysFor(state.toneTarget);
+      const curToneKey = state[tk.key];
       const customPill = document.getElementById('custom-tone-pill');
-      customPill.style.display = state.toneKey === 'custom' ? 'inline-block' : 'none';
+      customPill.style.display = curToneKey === 'custom' ? 'inline-block' : 'none';
       document.querySelectorAll('[data-tone]').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tone === state.toneKey);
+        btn.classList.toggle('active', btn.dataset.tone === curToneKey);
+      });
+      document.querySelectorAll('[data-tone-target]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.toneTarget === state.toneTarget);
       });
 
-      const t = state.tone;
+      const t = state[tk.tone];
+      const targetName = state.toneTarget === 'chords' ? 'Chords' : 'Notes';
       document.getElementById('active-tone-summary').textContent =
-        `Active: ${t.name || 'Custom'} — Attack ${Number(t.attack).toFixed(3)}s, Decay ${Number(t.decay).toFixed(2)}s, Harmonics ${t.harmonics}, Shimmer ${t.shimmer}%`;
+        `${targetName} \u2014 Active: ${t.name || 'Custom'} — Attack ${Number(t.attack).toFixed(3)}s, Decay ${Number(t.decay).toFixed(2)}s, Harmonics ${t.harmonics}, Shimmer ${t.shimmer}%`;
     }
 
     // =========================================================
@@ -2502,7 +2550,9 @@
     });
 
     openShaperBtn.addEventListener('click', () => {
-      loadToneIntoShaper(state.tone);
+      loadToneIntoShaper(state[toneKeysFor(state.toneTarget).tone]);
+      document.getElementById('shaper-target-label').textContent =
+        '\u2014 editing ' + (state.toneTarget === 'chords' ? 'CHORD' : 'NOTE') + ' tone';
       optionsModal.classList.remove('open');
       shaperModal.classList.add('open');
       setTimeout(showWave, 40);
@@ -2522,12 +2572,13 @@
                p.harmonics === draftTone.harmonics &&
                p.shimmer === draftTone.shimmer;
       });
+      const applyKeys = toneKeysFor(state.toneTarget);
       if (matchedKey) {
-        state.toneKey = matchedKey;
-        state.tone = { ...TONE_PRESETS[matchedKey] };
+        state[applyKeys.key] = matchedKey;
+        state[applyKeys.tone] = { ...TONE_PRESETS[matchedKey] };
       } else {
-        state.toneKey = 'custom';
-        state.tone = { ...draftTone, name: 'Custom Tone' };
+        state[applyKeys.key] = 'custom';
+        state[applyKeys.tone] = { ...draftTone, name: 'Custom Tone' };
       }
       shaperModal.classList.remove('open');
       openOptionsModal();
