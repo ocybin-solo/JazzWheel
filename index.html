@@ -545,6 +545,61 @@
       background: #38bdf8;
       border: 2px solid #0f172a;
     }
+    /* Mode button + pattern loop buttons (corners of the wheel pane) */
+    #mode-btn {
+      top: 10px;
+      left: calc(46vw - 10px);
+      transform: translateX(-100%);
+      color: #e2e8f0;
+    }
+
+    .loop-btn {
+      left: calc(46vw - 10px);
+      bottom: 10px;
+      transform: translateX(-100%);
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      padding: 0;
+      font-size: 16px;
+      line-height: 40px;
+      text-align: center;
+      color: #f87171;
+    }
+
+    .loop-btn.ready { color: #4ade80; }
+
+    .loop-btn.playing {
+      background: #14532d;
+      border-color: #4ade80;
+      color: #bbf7d0;
+    }
+
+    .loop-btn.rec {
+      background: #7f1d1d;
+      border-color: #f87171;
+      color: #ffffff;
+      animation: loopPulse 0.55s ease-in-out infinite alternate;
+    }
+
+    #loop-clear-btn {
+      left: calc(46vw - 60px);
+      bottom: 14px;
+      transform: translateX(-100%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      padding: 0;
+      line-height: 32px;
+      text-align: center;
+      color: #94a3b8;
+      display: none;
+    }
+
+    @keyframes loopPulse {
+      from { opacity: 1; }
+      to   { opacity: 0.55; }
+    }
   </style>
 </head>
 <body>
@@ -556,6 +611,9 @@
 
   <button id="fs-btn" class="corner-btn" type="button" aria-label="Toggle full screen">⛶ Full</button>
   <button id="options-btn" class="corner-btn" type="button" aria-label="Open options">⚙ Options</button>
+  <button id="mode-btn" class="corner-btn" type="button" aria-label="Change mode">Major ▾</button>
+  <button id="loop-clear-btn" class="corner-btn" type="button" aria-label="Clear pattern" title="Clear pattern">✕</button>
+  <button id="loop-btn" class="corner-btn loop-btn" type="button" aria-label="Record or play pattern" title="Record a pattern">●</button>
 
   <main>
     <div id="left-pane">
@@ -578,6 +636,7 @@
       <div class="tab-bar">
         <button class="tab-btn active" data-tab="columns" type="button">Columns &amp; Range</button>
         <button class="tab-btn" data-tab="tone" type="button">Tone</button>
+        <button class="tab-btn" data-tab="pattern" type="button">Pattern</button>
         <button class="tab-btn" data-tab="info" type="button">README &amp; License</button>
       </div>
       <div class="modal-body">
@@ -679,14 +738,76 @@
         </div>
 
         <!-- TAB 3: README & LICENSE -->
+        <!-- TAB: PATTERN (loop recorder + auto-cycle) -->
+        <div id="tab-pattern" class="tab-pane">
+          <div class="opt-group">
+            <div class="opt-group-title">Tempo</div>
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="p-bpm">Tempo</label>
+                <output id="p-bpm-val"></output>
+              </div>
+              <input type="range" id="p-bpm" min="50" max="180" step="1" value="100">
+            </div>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Record a Pattern</div>
+            <div class="zone-label">Loop length (beats)</div>
+            <div class="pill-row" id="loop-beats-row">
+              <button class="pill-btn" data-loop-beats="2" type="button">2</button>
+              <button class="pill-btn" data-loop-beats="4" type="button">4</button>
+              <button class="pill-btn" data-loop-beats="8" type="button">8</button>
+              <button class="pill-btn" data-loop-beats="16" type="button">16</button>
+            </div>
+            <div class="zone-label">Timing snap</div>
+            <div class="pill-row" id="loop-quant-row">
+              <button class="pill-btn" data-loop-quant="0" type="button">Off</button>
+              <button class="pill-btn" data-loop-quant="0.5" type="button">&frac12; beat</button>
+              <button class="pill-btn" data-loop-quant="0.25" type="button">&frac14; beat</button>
+            </div>
+            <div class="zone-label">Metronome click</div>
+            <div class="pill-row" id="loop-click-row">
+              <button class="pill-btn" data-loop-click="rec" type="button">Count-in &amp; recording</button>
+              <button class="pill-btn" data-loop-click="always" type="button">Always</button>
+              <button class="pill-btn" data-loop-click="off" type="button">Off</button>
+            </div>
+            <p class="hint-text">Tap the round <strong>&#9679;</strong> button (bottom right of the wheel, or press <kbd>L</kbd>). You get a 4-beat count-in, then one loop of your strums and chord-column taps is recorded and starts repeating. The pattern remembers <em>which string / row</em> you hit, not the pitch, so it follows whatever chord you pick on the wheel. Tap <strong>&#9632;</strong> to stop, <strong>&#9654;</strong> to restart, <strong>&#10005;</strong> to clear.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Auto-Cycle Chord Inversions</div>
+            <div class="zone-label">Direction</div>
+            <div class="pill-row" id="cycle-dir-row">
+              <button class="pill-btn" data-cycle-dir="up" type="button">Up</button>
+              <button class="pill-btn" data-cycle-dir="down" type="button">Down</button>
+              <button class="pill-btn" data-cycle-dir="updown" type="button">Up &amp; down</button>
+            </div>
+            <div class="zone-label">Speed</div>
+            <div class="pill-row" id="cycle-rate-row">
+              <button class="pill-btn" data-cycle-rate="1" type="button">1 per beat</button>
+              <button class="pill-btn" data-cycle-rate="2" type="button">2 per beat</button>
+              <button class="pill-btn" data-cycle-rate="4" type="button">4 per beat</button>
+            </div>
+            <div class="pill-row">
+              <button class="pill-btn accent" id="cycle-go" type="button">Start cycling</button>
+              <button class="pill-btn" id="pattern-clear" type="button">Clear pattern</button>
+            </div>
+            <p class="hint-text">Steps through the rows (inversions) of your chord column, one chord hit per step, then repeats seamlessly. Uses the first chord column in your layout (the 7th chord by default). Change chords on the wheel and the cycle follows.</p>
+          </div>
+        </div>
+
         <div id="tab-info" class="tab-pane">
           <div class="opt-group info-block">
             <h3>How to Play (README)</h3>
             <ul>
               <li><strong>Left Wheel (Chords):</strong> Tap or slide across the outer ring for diatonic chords (I–vii°), or the inner ring for parallel major/minor swaps.</li>
               <li><strong>Hold Any Chord (Pivot Modulate):</strong> Press and hold a chord slice for 0.4s to open the Pivot Wheel—slide onto any matching key and release to modulate, or release in place on <em>CANCEL</em>.</li>
-              <li><strong>Center Hub (Key &amp; Scale):</strong> Touch the center hub and drag outward across Major, Natural Minor, Harmonic Minor, or Melodic Minor around the Circle of Fifths.</li>
+              <li><strong>Center Hub (Key &amp; Scale):</strong> Touch the center hub and drag outward across Major, Natural Minor, Harmonic Minor, Melodic Minor, or Blues around the Circle of Fifths. The ring under your finger grows so it is easier to read.</li>
               <li><strong>Right Fretboard (Strum):</strong> Every column shows its notes as letter + scale degree (relative to the key). Slide vertically to strum across octaves, or horizontally to switch voicings (Triad, 7th, 9th, 13th, Dim7, Aug, Sus4, Shell, 6th, Add9, Rootless, or Scale). Reorder or toggle columns in Options.</li>
+              <li><strong>Mode (top right of the wheel):</strong> Changes the wheel&rsquo;s scale type on the same tonic (Dorian, Mixolydian, Blues&hellip;), which changes the chords. A second row changes only the notes.</li>
+              <li><strong>Blues:</strong> The outermost ring of the center-hub picker (it grows under your finger). The wheel becomes I7 &middot; IV7 &middot; V7 (inner ring: minor blues), and the two interlocking columns become the blues scale: 1-4-5 and &flat;3-&flat;5-&flat;7, always from the key&rsquo;s tonic.</li>
+              <li><strong>Pattern Loop (round button, bottom right of the wheel):</strong> Record one loop of strums and chord taps, or auto-cycle the chord inversions. Settings are in Options &rarr; Pattern. <kbd>L</kbd> does the same as the button, <kbd>M</kbd> opens Mode.</li>
               <li><strong>Keyboard:</strong> <kbd>1</kbd>&ndash;<kbd>6</kbd> pick I&ndash;vi on the outer ring and <kbd>~</kbd> (or <kbd>7</kbd>) picks vii&deg;. Hold <kbd>Shift</kbd> with any of them for the inner ring. <kbd>Space</kbd> or <kbd>Esc</kbd> stops a latched chord.</li>
               <li><strong>Chord Columns:</strong> Add a &ldquo;Chord&rdquo; column in Options. Press and hold a row to sustain the chord &mdash; each row is an inversion (Root, 1st, 2nd, 3rd). Slide up or down to change inversion. Press a second chord while holding the first, then lift the first: the sound glides to the second. Change chords on the wheel while holding and the notes glide to the new chord. Chord columns have three behaviors in Options: Latch (default: tap to switch, tap the sounding row or press Space to stop), Auto, and Momentary. Free fingers can still pluck the strum columns, as many at once as your screen reports. Chords and notes keep separate tones: pick which one you are editing at the top of the Tone tab. Chord tone uses attack, harmonics and shimmer, and decay sets the release.</li>
             </ul>
@@ -704,6 +825,30 @@
           </div>
         </div>
 
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODE MODAL
+       ========================================================= -->
+  <div id="mode-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Mode">
+    <div class="modal-card" style="width:min(560px,95vw);">
+      <div class="modal-header">
+        <h2>Mode</h2>
+        <button id="close-mode" class="icon-close" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="opt-group">
+          <div class="opt-group-title">Wheel &amp; Chords</div>
+          <div class="pill-row" id="wheel-mode-row"></div>
+          <p class="hint-text">Keeps the same tonic and changes the scale type (C Dorian, C Mixolydian&hellip;). The wheel&rsquo;s chords change, and a held chord column glides to the new chord. <strong>Blues</strong> gives a three-slice wheel: I7 &middot; IV7 &middot; V7 outside, minor-blues i7 &middot; iv7 &middot; v7 inside. Blues is also the outer ring when you drag out from the center hub.</p>
+        </div>
+        <div class="opt-group">
+          <div class="opt-group-title">Notes (Strum Columns)</div>
+          <div class="pill-row" id="note-mode-row"></div>
+          <p class="hint-text">Normally the notes follow the wheel. Pick a different mode here to change <em>only</em> the notes: the 9-11-13 colors, the Scale column, and the two blues columns. Example: keep major chords on the wheel while the notes play the blues scale (same tonic).</p>
+        </div>
       </div>
     </div>
   </div>
@@ -853,6 +998,59 @@
       }
     };
 
+    // ---- Extra scale types: the church modes (same tonic) and the blues scale ----
+    const MAJOR_REF = [0, 2, 4, 5, 7, 9, 11];
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+    const QUALITY_BY_INTERVALS = {
+      '0,4,7,11': 'maj7', '0,3,7,10': 'm7', '0,4,7,10': '7', '0,3,6,10': 'm7b5',
+      '0,3,6,9': 'dim7', '0,3,7,11': 'm(maj7)', '0,4,8,11': 'maj7#5'
+    };
+
+    // Stack diatonic thirds on each degree to get the 7th chords, and name them
+    function buildModalScale(name, intervals) {
+      const chordIntervals = [], qualities = [], numerals = [];
+      for (let i = 0; i < 7; i++) {
+        const iv = [0, 2, 4, 6].map(d => (((intervals[(i + d) % 7] - intervals[i]) % 12) + 12) % 12);
+        chordIntervals.push(iv);
+        qualities.push(QUALITY_BY_INTERVALS[iv.join(',')] || '?');
+        const minorThird = iv[1] === 3;
+        const diff = intervals[i] - MAJOR_REF[i];
+        const acc = diff < 0 ? '\u266D' : (diff > 0 ? '\u266F' : '');
+        const suffix = iv[2] === 6 ? '\u00B0' : (iv[2] === 8 ? '+' : '');
+        numerals.push(acc + (minorThird ? ROMAN[i].toLowerCase() : ROMAN[i]) + suffix);
+      }
+      return { name, intervals, numerals, qualities, chordIntervals };
+    }
+
+    SCALES.dorian     = buildModalScale('Dorian',     [0, 2, 3, 5, 7, 9, 10]);
+    SCALES.phrygian   = buildModalScale('Phrygian',   [0, 1, 3, 5, 7, 8, 10]);
+    SCALES.lydian     = buildModalScale('Lydian',     [0, 2, 4, 6, 7, 9, 11]);
+    SCALES.mixolydian = buildModalScale('Mixolydian', [0, 2, 4, 5, 7, 9, 10]);
+    SCALES.locrian    = buildModalScale('Locrian',    [0, 1, 3, 5, 6, 8, 10]);
+
+    // Blues: six-note scale on the tonic, played over dominant I7 / IV7 / V7.
+    // The wheel gets only three slices, so chordRoots says where they sit.
+    SCALES.blues = {
+      name: 'Blues',
+      isBlues: true,
+      intervals: [0, 3, 5, 6, 7, 10],
+      chordRoots: [0, 5, 7],
+      numerals: ['I7', 'IV7', 'V7'],
+      qualities: ['7', '7', '7'],
+      chordIntervals: [[0, 4, 7, 10], [0, 4, 7, 10], [0, 4, 7, 10]]
+    };
+
+    // The scale the strum columns use: follows the wheel unless the notes have their own mode
+    function getNoteScaleKey() {
+      return state.noteScaleKey || state.scaleKey;
+    }
+
+    // How many chord slices the wheel has (7, or 3 for blues)
+    function wheelCount() {
+      const sc = SCALES[state.scaleKey];
+      return (sc.chordRoots || sc.intervals).length;
+    }
+
     // Full catalog of available columns
     const ALL_FRETS = [
       { id: 'core1357', label: '1-3-5-7',      color: '#38bdf8' }, // pure 4-note chord tones per octave (no top cap)
@@ -898,6 +1096,8 @@
     let state = {
       rootIndex: 0,
       scaleKey: 'major',
+      noteScaleKey: null,                       // null = notes follow the wheel's scale/mode
+      hoverRingIdx: null,                       // key-picker ring that is currently grown under the finger
       selectedDegree: 0,
       enabledFretIds: [...LAYOUT_PRESETS.arpchord], // default: interlocking 1-3-5-7 + 9-11-13-8 + 7th Chord
       activeFret: 0,                            // index into getVisibleFrets()
@@ -963,18 +1163,20 @@
         fullName: NOTES[c.root] + q,
         intervals: toMajor ? [0, 4, 7, 11] : [0, 3, 7, 10],
         triad: toMajor ? [0, 4, 7] : [0, 3, 7],
-        triadName: NOTES[c.root] + (toMajor ? '' : 'm')
+        triadName: NOTES[c.root] + (c.blues ? 'm7' : (toMajor ? '' : 'm')),
+        blues: !!c.blues
       };
     }
 
     function getActiveChord() {
-      const base = getDiatonicChords()[state.selectedDegree];
+      const chords = getDiatonicChords();
+      const base = chords[Math.min(state.selectedDegree, chords.length - 1)];
       return state.onParallel ? getParallelOf(base) : base;
     }
 
     function getDiatonicChords() {
       const scale = SCALES[state.scaleKey];
-      return scale.intervals.map((interval, idx) => {
+      return (scale.chordRoots || scale.intervals).map((interval, idx) => {
         const chordRoot = (state.rootIndex + interval) % 12;
         return {
           degree: idx,
@@ -985,7 +1187,8 @@
           fullName: `${NOTES[chordRoot]}${scale.qualities[idx]}`,
           intervals: scale.chordIntervals[idx],
           triad: scale.chordIntervals[idx].slice(0, 3),
-          triadName: NOTES[chordRoot] + triadSuffix(scale.chordIntervals[idx])
+          triadName: NOTES[chordRoot] + (scale.isBlues ? '7' : triadSuffix(scale.chordIntervals[idx])),
+          blues: !!scale.isBlues
         };
       });
     }
@@ -1002,11 +1205,20 @@
     // In 'diatonic' mode, pulls the 2nd, 4th, and 6th degrees of the current scale relative to the chord;
     // in 'fixed' mode, uses natural 9th (+2), 11th (+5), and 13th (+9) above the chord root.
     function getChordColorOffsets(current) {
-      if (state.colorExtensionMode === 'fixed') {
-        return { ninth: 2, eleventh: 5, thirteenth: 9 };
+      const fixed = { ninth: 2, eleventh: 5, thirteenth: 9 };
+      if (state.colorExtensionMode === 'fixed') return fixed;
+      const sk = getNoteScaleKey();
+      const scale = SCALES[sk];
+      if (scale.isBlues) return fixed; // no 7-note scale to pull extensions from
+      let deg;
+      if (sk === state.scaleKey) {
+        deg = current.degree;
+      } else {
+        // notes have their own mode: find where this chord's root sits in that scale
+        const rel = (((current.root - state.rootIndex) % 12) + 12) % 12;
+        deg = scale.intervals.indexOf(rel);
+        if (deg < 0) return fixed; // chord root is outside the notes' scale
       }
-      const scale = SCALES[state.scaleKey];
-      const deg = current.degree;
       const rootSemi = scale.intervals[deg];
       const relSemi = (stepOffset) => {
         const idx = (deg + stepOffset) % 7;
@@ -1029,8 +1241,17 @@
       let baseMidi = octBase + current.root;
       let pattern = [];
       let capTopOctave = true;
+      const bluesNotes = SCALES[getNoteScaleKey()].isBlues;
+      const isBluesCol = bluesNotes && (fretType === 'core1357' || fretType === 'color911' || fretType === 'bass1357' || fretType === 'bass911');
 
-      if (fretType === 'core1357' || fretType === 'bass1357') {
+      if (isBluesCol) {
+        // 2x3 blues grid, tied to the key's tonic whatever chord is sounding:
+        //   left column 1-4-5, right column b3-b5-b7 (each row = a step up, like 1-3-5-7 / 9-11-13-8)
+        baseMidi = octBase + state.rootIndex;
+        if (fretType.startsWith('bass')) baseMidi = Math.max(24, baseMidi - 12);
+        pattern = fretType.endsWith('1357') ? [0, 5, 7] : [3, 6, 10];
+        capTopOctave = false;
+      } else if (fretType === 'core1357' || fretType === 'bass1357') {
         if (fretType === 'bass1357') baseMidi = Math.max(24, baseMidi - 12);
         // Pure 1-3-5-7 per octave without top root cap so row 4 (7th) aligns horizontally with row 4 (8th/Root)
         pattern = current.intervals.slice(0, 4);
@@ -1042,7 +1263,8 @@
         capTopOctave = false;
       } else if (fretType === 'scale') {
         baseMidi = octBase + state.rootIndex;
-        pattern = SCALES[state.scaleKey].intervals;
+        baseMidi = octBase + state.rootIndex;
+        pattern = SCALES[getNoteScaleKey()].intervals;
       } else if (fretType === 'triad') {
         pattern = current.intervals.slice(0, 3);
       } else if (fretType === 'base') {
@@ -1139,9 +1361,9 @@
       return partials;
     }
 
-    function playFrequencyWithTone(freq, toneObj, velocity = 0.85) {
+    function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when) {
       const ctx = ensureAudio();
-      const now = ctx.currentTime;
+      const now = when ? Math.max(when, ctx.currentTime) : ctx.currentTime;
 
       const attack = Math.max(0.005, Number(toneObj.attack));
       const decay = Math.max(0.1, Number(toneObj.decay));
@@ -1173,8 +1395,20 @@
       });
     }
 
-    function pluckNote(midi, velocity = 0.8) {
-      playFrequencyWithTone(midiToFreq(midi), state.tone, velocity);
+    function pluckNote(midi, velocity = 0.8, when) {
+      playFrequencyWithTone(midiToFreq(midi), state.tone, velocity, when);
+    }
+
+    // A short plucked chord hit (used by the pattern loop). Kept light: fewer partials so
+    // a busy loop does not pile up hundreds of oscillators on an older phone.
+    function pluckChordRow(fretId, row, when) {
+      const rows = getChordRows(fretId);
+      const r = rows[Math.min(row, rows.length - 1)];
+      if (!r) return;
+      const t = state.chordTone;
+      const tone = { ...t, harmonics: Math.min(3, Number(t.harmonics)), shimmer: 0, decay: Math.min(1.4, Number(t.decay)) };
+      const vel = 0.55 / Math.sqrt(r.notes.length / 2);
+      r.notes.forEach(m => playFrequencyWithTone(midiToFreq(m), tone, vel, when));
     }
 
     // =========================================================
@@ -1187,15 +1421,60 @@
       major:    { label: 'MAJOR',     short: 'Maj',  base: '#5c4308', active: '#eab308', border: '#fde047', text: '#fef08a' },
       minor:    { label: 'NAT MINOR', short: 'Min',  base: '#0b4628', active: '#16a34a', border: '#4ade80', text: '#bbf7d0' },
       harmonic: { label: 'HARMONIC',  short: 'Harm', base: '#5c1118', active: '#dc2626', border: '#f87171', text: '#fecaca' },
-      melodic:  { label: 'MELODIC',   short: 'Mel',  base: '#3b1566', active: '#9333ea', border: '#c084fc', text: '#e9d5ff' }
+      melodic:  { label: 'MELODIC',   short: 'Mel',  base: '#3b1566', active: '#9333ea', border: '#c084fc', text: '#e9d5ff' },
+      blues:    { label: 'BLUES',     short: 'Blu',  base: '#12306b', active: '#3b82f6', border: '#60a5fa', text: '#bfdbfe' },
+      // modes: chosen from the Mode button, not drawn as key-picker rings
+      dorian:     { label: 'DORIAN',     short: 'Dor', base: '#0b3b4d', active: '#06b6d4', border: '#22d3ee', text: '#a5f3fc' },
+      phrygian:   { label: 'PHRYGIAN',   short: 'Phr', base: '#4a1d3a', active: '#db2777', border: '#f472b6', text: '#fbcfe8' },
+      lydian:     { label: 'LYDIAN',     short: 'Lyd', base: '#5a2a0a', active: '#f97316', border: '#fb923c', text: '#fed7aa' },
+      mixolydian: { label: 'MIXOLYDIAN', short: 'Mix', base: '#33410f', active: '#84cc16', border: '#a3e635', text: '#d9f99d' },
+      locrian:    { label: 'LOCRIAN',    short: 'Loc', base: '#2a2f3a', active: '#94a3b8', border: '#cbd5e1', text: '#e2e8f0' }
     };
 
     const RING_ORDER = [
       { key: 'major',    ...SCALE_THEME.major },
       { key: 'minor',    ...SCALE_THEME.minor },
       { key: 'harmonic', ...SCALE_THEME.harmonic },
-      { key: 'melodic',  ...SCALE_THEME.melodic }
+      { key: 'melodic',  ...SCALE_THEME.melodic },
+      { key: 'blues',    ...SCALE_THEME.blues }
     ];
+
+    // The key picker has 5 rings. The ring under the finger grows (its neighbours a little),
+    // so there is room for labels without making every ring fat. Because the new ring grows
+    // inward as well as outward, the finger stays inside it after a switch: no flicker.
+    function getRingLayout(m) {
+      const focus = state.hoverRingIdx;
+      const w = RING_ORDER.map((_, i) => {
+        if (focus === null || focus === undefined) return 1;
+        const d = Math.abs(i - focus);
+        return d === 0 ? 1.9 : (d === 1 ? 1.2 : 0.8);
+      });
+      const total = w.reduce((a, b) => a + b, 0);
+      const span = m.maxR - m.hubR;
+      const out = [];
+      let r = m.hubR;
+      w.forEach(wi => {
+        const t = span * wi / total;
+        out.push({ inner: r, outer: r + t });
+        r += t;
+      });
+      return out;
+    }
+
+    function ringIndexAtDist(m, dist) {
+      const last = RING_ORDER.length - 1;
+      let idx = state.hoverRingIdx;
+      for (let k = 0; k < 6; k++) {
+        state.hoverRingIdx = idx;
+        const L = getRingLayout(m);
+        let found = L.findIndex(b => dist >= b.inner && dist < b.outer);
+        if (found < 0) found = dist >= m.maxR ? last : 0;
+        if (found === idx) break;
+        idx = found;
+      }
+      state.hoverRingIdx = idx;
+      return idx;
+    }
 
     const HOLD_MS = 400;
     const HOLD_SLOP_PX = 14;
@@ -1227,7 +1506,7 @@
         label: pv.name,
         subLabel: 'CANCEL'
       }];
-      for (const ring of RING_ORDER) {
+      for (const ring of RING_ORDER.filter(r => r.key !== 'blues')) {
         for (const rootVal of CIRCLE_OF_FIFTHS) {
           const deg = findDegree(ring.key, rootVal, pv);
           if (deg >= 0) {
@@ -1268,6 +1547,7 @@
     }
 
     function drawWheel() {
+      updateModeButton();
       const m = getWheelMetrics();
       wCtx.clearRect(0, 0, m.width, m.height);
       if (state.pickerMode === 'pivot') drawPivotWheel(m);
@@ -1307,10 +1587,11 @@
 
     function drawChordWheel(m) {
       const chords = getDiatonicChords();
-      const sliceAngle = (Math.PI * 2) / 7;
+      const count = chords.length;
+      const sliceAngle = (Math.PI * 2) / count;
       const startOffset = -Math.PI / 2 - sliceAngle / 2;
 
-      for (let deg = 0; deg < 7; deg++) {
+      for (let deg = 0; deg < count; deg++) {
         const chord = chords[deg];
         const par = getParallelOf(chord);
         const a0 = startOffset + deg * sliceAngle;
@@ -1457,10 +1738,12 @@
       const sliceAngle = (Math.PI * 2) / 12;
       const startOffset = -Math.PI / 2 - sliceAngle / 2;
 
+      const layout = getRingLayout(m);
       for (let r = RING_ORDER.length - 1; r >= 0; r--) {
         const ring = RING_ORDER[r];
-        const inner = m.hubR + r * m.ringW;
-        const outer = inner + m.ringW;
+        const inner = layout[r].inner;
+        const outer = layout[r].outer;
+        const grown = r === state.hoverRingIdx;
         for (let s = 0; s < 12; s++) {
           const rootVal = CIRCLE_OF_FIFTHS[s];
           const hovered = state.hoverScaleKey === ring.key && state.hoverRootIndex === rootVal;
@@ -1478,7 +1761,7 @@
           const midA = (a0 + a1) / 2;
           const midR = (inner + outer) / 2;
           wCtx.fillStyle = hovered ? '#0f172a' : 'rgba(255,255,255,0.85)';
-          wCtx.font = hovered ? '800 12px sans-serif' : '600 10px sans-serif';
+          wCtx.font = hovered ? '800 13px sans-serif' : (grown ? '700 11.5px sans-serif' : '600 10px sans-serif');
           wCtx.textAlign = 'center';
           wCtx.textBaseline = 'middle';
           wCtx.fillText(NOTES[rootVal], m.cx + Math.cos(midA) * midR, m.cy + Math.sin(midA) * midR);
@@ -1547,7 +1830,7 @@
     }
 
     function selectFromPoint(x, y, dist, m) {
-      const deg = sliceIndexAt(x, y, m, 7);
+      const deg = sliceIndexAt(x, y, m, wheelCount());
       const isParallel = dist < m.parOuterR;
       let changed = false;
 
@@ -1585,6 +1868,7 @@
         state.pickerMode = 'key';
         state.hoverRootIndex = state.rootIndex;
         state.hoverScaleKey = null;
+        state.hoverRingIdx = null;
         drawWheel();
       } else if (dist <= m.maxR) {
         selectFromPoint(x, y, dist, m);
@@ -1611,8 +1895,9 @@
       } else if (state.pickerMode === 'key') {
         if (dist <= m.hubR) {
           state.hoverScaleKey = null;
+          state.hoverRingIdx = null;
         } else {
-          const ringIdx = Math.min(RING_ORDER.length - 1, Math.floor((dist - m.hubR) / m.ringW));
+          const ringIdx = ringIndexAtDist(m, dist);
           const slice = sliceIndexAt(x, y, m, 12);
           state.hoverScaleKey = RING_ORDER[ringIdx].key;
           state.hoverRootIndex = CIRCLE_OF_FIFTHS[slice];
@@ -1659,6 +1944,7 @@
         }
         state.pickerMode = null;
         state.hoverScaleKey = null;
+        state.hoverRingIdx = null;
         drawWheel();
         drawStrumPad();
       }
@@ -1876,6 +2162,7 @@
           chordLatch = { fretId: fret.id, row };
         }
       }
+      if (mode === 'momentary' || !touch.startedOnLatched) loopCapture({ k: 'c', fretId: fret.id, row });
       drawStrumPad();
     }
 
@@ -1889,6 +2176,7 @@
       touch.fretId = target.fretId;
       touch.row = target.row;
       touch.moved = true;
+      loopCapture({ k: 'c', fretId: touch.fretId, row: touch.row });
       if (state.chordLatchMode === 'momentary') {
         if (touch === chordTouches[0] && chordVoice) retuneChordVoice(chordVoice, touch.fretId, touch.row);
       } else if (chordVoice) {
@@ -1953,7 +2241,8 @@
       const pad = 3;
       rows.forEach((r, k) => {
         const y0 = h - bottom - (k + 1) * bandH;
-        const isLead = !!chordVoice && chordVoice.fretId === fret.id && chordVoice.row === k;
+        const looped = !!LP.flash && LP.flash.fretId === fret.id && LP.flash.row === k && (performance.now() - LP.flash.at) < 320;
+        const isLead = looped || (!!chordVoice && chordVoice.fretId === fret.id && chordVoice.row === k);
         const isWaiting = !isLead && chordTouches.some(t => t.fretId === fret.id && t.row === k);
         sCtx.globalAlpha = isLead ? 0.92 : (isWaiting ? 0.5 : 0.15);
         sCtx.fillStyle = fret.color;
@@ -1981,7 +2270,20 @@
     // Scale-degree label for a note, relative to the current key's tonic
     const DEGREE_NUMERALS = ['I', '\u266DII', 'II', '\u266DIII', 'III', 'IV', '\u266FIV', 'V', '\u266DVI', 'VI', '\u266DVII', 'VII'];
     function midiToDegree(midi) {
-      return DEGREE_NUMERALS[(((midi - state.rootIndex) % 12) + 12) % 12];
+      const pc = (((midi - state.rootIndex) % 12) + 12) % 12;
+      if (pc === 6 && SCALES[getNoteScaleKey()].isBlues) return '\u266DV'; // the blue note is a flat 5
+      return DEGREE_NUMERALS[pc];
+    }
+
+    // Column title: the two interlocking columns are relabelled while the notes are in blues
+    function fretLabel(fret) {
+      if (SCALES[getNoteScaleKey()].isBlues) {
+        if (fret.id === 'core1357') return '1-4-5';
+        if (fret.id === 'color911') return '\u266D3-\u266D5-\u266D7';
+        if (fret.id === 'bass1357') return 'Bass 1-4-5';
+        if (fret.id === 'bass911')  return 'Bass \u266D3-\u266D5-\u266D7';
+      }
+      return fret.label;
     }
 
     function capsulePath(cx, cy, pw, ph) {
@@ -2031,7 +2333,7 @@
         if (!fret.chord) {
           sCtx.fillStyle = isCurrent ? fret.color : '#64748b';
           sCtx.font = isCurrent ? '700 11px sans-serif' : '600 10.5px sans-serif';
-          sCtx.fillText(fret.label, fx + fretW / 2, 17);
+          sCtx.fillText(fretLabel(fret), fx + fretW / 2, 17);
         }
       });
 
@@ -2122,7 +2424,8 @@
         sCtx.fillText('CHORD', fx + fretW / 2, 23);
       });
 
-      if (state.activeStrings.size > 0) {
+      const flashing = !!(LP.flash && now - LP.flash.at < 340);
+      if (state.activeStrings.size > 0 || flashing) {
         for (const [k, t] of state.activeStrings.entries()) {
           if (now - t > 450) state.activeStrings.delete(k);
         }
@@ -2157,6 +2460,7 @@
         sp.lastCol = sp.col;
         pluckNote(notes[noteIdx], 0.8);
         state.activeStrings.set(sp.col + ':' + noteIdx, performance.now());
+        loopCapture({ k: 'n', fretId: visibleFrets[sp.col].id, idx: noteIdx });
       }
       drawStrumPad();
     }
@@ -2196,6 +2500,357 @@
 
     strumCanvas.addEventListener('pointerup', handleStrumPointerUp);
     strumCanvas.addEventListener('pointercancel', handleStrumPointerUp);
+
+    // =========================================================
+    // 4c. MODE PICKER (wheel + chords, or notes only)
+    // =========================================================
+    const modeModal = document.getElementById('mode-modal');
+    const modeBtn = document.getElementById('mode-btn');
+
+    const MODE_LIST = [
+      { key: 'major',      label: 'Major (Ionian)' },
+      { key: 'dorian',     label: 'Dorian' },
+      { key: 'phrygian',   label: 'Phrygian' },
+      { key: 'lydian',     label: 'Lydian' },
+      { key: 'mixolydian', label: 'Mixolydian' },
+      { key: 'minor',      label: 'Natural Minor (Aeolian)' },
+      { key: 'locrian',    label: 'Locrian' },
+      { key: 'harmonic',   label: 'Harmonic Minor' },
+      { key: 'melodic',    label: 'Melodic Minor' },
+      { key: 'blues',      label: 'Blues' }
+    ];
+    const MODE_SHORT = {
+      major: 'Major', dorian: 'Dorian', phrygian: 'Phrygian', lydian: 'Lydian', mixolydian: 'Mixolydian',
+      minor: 'Minor', locrian: 'Locrian', harmonic: 'Harm. Min', melodic: 'Mel. Min', blues: 'Blues'
+    };
+
+    function updateModeButton() {
+      const t = (MODE_SHORT[state.scaleKey] || state.scaleKey) + (state.noteScaleKey ? ' \u00B7 \u266A' : '') + ' \u25BE';
+      if (modeBtn.textContent !== t) modeBtn.textContent = t;
+    }
+
+    function modePill(label, active, onTap) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pill-btn' + (active ? ' active' : '');
+      b.textContent = label;
+      b.addEventListener('click', onTap);
+      return b;
+    }
+
+    function renderModeRows() {
+      const wr = document.getElementById('wheel-mode-row');
+      const nr = document.getElementById('note-mode-row');
+      wr.innerHTML = '';
+      nr.innerHTML = '';
+      MODE_LIST.forEach(m => {
+        wr.appendChild(modePill(m.label, state.scaleKey === m.key, () => { setWheelMode(m.key); closeModeModal(); }));
+      });
+      nr.appendChild(modePill('Follow wheel', state.noteScaleKey === null, () => { setNoteMode(null); closeModeModal(); }));
+      MODE_LIST.forEach(m => {
+        nr.appendChild(modePill(m.label, state.noteScaleKey === m.key, () => { setNoteMode(m.key); closeModeModal(); }));
+      });
+    }
+
+    function openModeModal() {
+      renderModeRows();
+      modeModal.classList.add('open');
+    }
+    function closeModeModal() {
+      modeModal.classList.remove('open');
+    }
+
+    function afterModeChange() {
+      updateModeButton();
+      drawWheel();
+      drawStrumPad(); // also glides a held chord to the new chord
+    }
+
+    function setWheelMode(key) {
+      state.scaleKey = key;
+      state.selectedDegree = Math.min(state.selectedDegree, wheelCount() - 1);
+      afterModeChange();
+    }
+
+    function setNoteMode(keyOrNull) {
+      state.noteScaleKey = keyOrNull;
+      afterModeChange();
+    }
+
+    modeBtn.addEventListener('click', openModeModal);
+    document.getElementById('close-mode').addEventListener('click', closeModeModal);
+    modeModal.addEventListener('click', (e) => { if (e.target === modeModal) closeModeModal(); });
+
+    // =========================================================
+    // 4d. PATTERN LOOP (record a pattern, or auto-cycle chord inversions)
+    // =========================================================
+    // Events are stored as "which string / which chord row", not as pitches, so a pattern
+    // follows whatever chord is selected on the wheel when it plays back.
+    const LP = {
+      bpm: 100,
+      beats: 4,           // length used for the next recording
+      patBeats: 4,        // length of the stored pattern
+      quant: 0.25,        // timing snap in beats (0 = off)
+      click: 'rec',       // 'rec' = count-in + recording only | 'always' | 'off'
+      events: [],         // { t: beat position, k: 'n' | 'c', fretId, idx | row }
+      mode: 'idle',       // idle | countin | rec | play
+      gridStart: 0, recStart: 0, recEnd: 0, playStart: 0,
+      nextClick: 0, schedTo: 0, timer: null, flash: null, uiKey: ''
+    };
+    const LOOP_COUNT_IN = 4;
+    const LOOP_LOOKAHEAD = 0.14; // seconds scheduled ahead of the audio clock
+    const LOOP_TICK_MS = 25;
+    const cycleOpts = { dir: 'up', perBeat: 1 };
+
+    const loopSpb = () => 60 / LP.bpm;
+
+    function loopClick(when, accent) {
+      const ctx = ensureAudio();
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.frequency.value = accent ? 1568 : 1046;
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(accent ? 0.5 : 0.32, when + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.045);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(when);
+      osc.stop(when + 0.06);
+    }
+
+    function loopStartTimer() {
+      if (!LP.timer) LP.timer = setInterval(loopTick, LOOP_TICK_MS);
+    }
+    function loopStopTimer() {
+      clearInterval(LP.timer);
+      LP.timer = null;
+    }
+
+    // Called by the strum / chord handlers: stores the hit while a recording is running
+    function loopCapture(ev) {
+      if (LP.mode !== 'countin' && LP.mode !== 'rec') return;
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      if (now < LP.recStart || now >= LP.recEnd) return;
+      let beat = (now - LP.recStart) / loopSpb();
+      if (LP.quant > 0) beat = Math.round(beat / LP.quant) * LP.quant;
+      if (beat >= LP.beats) beat -= LP.beats;
+      LP.events.push({ t: Math.max(0, beat), ...ev });
+    }
+
+    function loopPlayEvent(e, when) {
+      const ctx = audioCtx;
+      const colIdx = getVisibleFrets().findIndex(f => f.id === e.fretId);
+      if (e.k === 'n') {
+        const midi = getArpeggioNotes(e.fretId).notes[e.idx];
+        if (midi === undefined) return; // string no longer exists (octave count changed)
+        pluckNote(midi, 0.7, when);
+      } else {
+        pluckChordRow(e.fretId, e.row, when);
+      }
+      setTimeout(() => {
+        if (e.k === 'n') {
+          if (colIdx >= 0) state.activeStrings.set(colIdx + ':' + e.idx, performance.now());
+        } else {
+          LP.flash = { fretId: e.fretId, row: e.row, at: performance.now() };
+        }
+        drawStrumPad();
+      }, Math.max(0, (when - ctx.currentTime) * 1000));
+    }
+
+    function loopTick() {
+      const ctx = audioCtx;
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const horizon = now + LOOP_LOOKAHEAD;
+      const spb = loopSpb();
+
+      if (LP.mode === 'countin' && now >= LP.recStart) LP.mode = 'rec';
+      if (LP.mode === 'rec' && now >= LP.recEnd) {
+        if (LP.events.length === 0) {
+          LP.mode = 'idle';
+          loopStopTimer();
+          updateLoopUI();
+          return;
+        }
+        LP.events.sort((a, b) => a.t - b.t);
+        LP.patBeats = LP.beats;
+        LP.mode = 'play';
+        LP.playStart = LP.recEnd;   // the first repeat follows straight on from the recording
+        LP.schedTo = LP.recEnd;
+      }
+
+      // metronome clicks, kept on one beat grid from the count-in onwards
+      while (LP.gridStart + LP.nextClick * spb < horizon) {
+        const T = LP.gridStart + LP.nextClick * spb;
+        const inRec = LP.mode === 'countin' || LP.mode === 'rec';
+        const wanted = (inRec && LP.click !== 'off') || (LP.mode === 'play' && LP.click === 'always');
+        if (wanted && T >= now - 0.02) loopClick(Math.max(T, now), LP.nextClick % 4 === 0);
+        LP.nextClick++;
+      }
+
+      if (LP.mode === 'play') {
+        const len = LP.patBeats * spb;
+        const p0 = Math.max(0, Math.floor((LP.schedTo - LP.playStart) / len));
+        const p1 = Math.floor((horizon - LP.playStart) / len);
+        for (let p = p0; p <= p1; p++) {
+          for (const e of LP.events) {
+            const T = LP.playStart + p * len + e.t * spb;
+            if (T >= LP.schedTo && T < horizon) loopPlayEvent(e, T);
+          }
+        }
+        LP.schedTo = horizon;
+      }
+      updateLoopUI();
+    }
+
+    function loopStartRecord() {
+      const ctx = ensureAudio();
+      loopStopTimer();
+      LP.events = [];
+      LP.gridStart = ctx.currentTime + 0.12;
+      LP.recStart = LP.gridStart + LOOP_COUNT_IN * loopSpb();
+      LP.recEnd = LP.recStart + LP.beats * loopSpb();
+      LP.nextClick = 0;
+      LP.mode = 'countin';
+      loopStartTimer();
+      updateLoopUI();
+    }
+
+    function loopPlay() {
+      if (!LP.events.length) return;
+      const ctx = ensureAudio();
+      loopStopTimer();
+      LP.playStart = ctx.currentTime + 0.1;
+      LP.gridStart = LP.playStart;
+      LP.nextClick = 0;
+      LP.schedTo = LP.playStart;
+      LP.mode = 'play';
+      loopStartTimer();
+      updateLoopUI();
+    }
+
+    function loopStop() {
+      LP.mode = 'idle';
+      loopStopTimer();
+      updateLoopUI();
+    }
+
+    function loopCancelRecord() {
+      LP.events = [];
+      loopStop();
+    }
+
+    function loopClear() {
+      LP.events = [];
+      loopStop();
+    }
+
+    function loopSetBpm(v) {
+      v = Math.max(50, Math.min(180, Math.round(v)));
+      if (LP.mode === 'countin' || LP.mode === 'rec') loopCancelRecord();
+      if (audioCtx && LP.mode === 'play') {
+        // keep the same spot in the pattern when the tempo changes
+        const now = audioCtx.currentTime;
+        const oldSpb = loopSpb();
+        const patPos = (now - LP.playStart) / oldSpb;
+        const gridPos = (now - LP.gridStart) / oldSpb;
+        LP.bpm = v;
+        LP.playStart = now - patPos * loopSpb();
+        LP.gridStart = now - gridPos * loopSpb();
+        LP.nextClick = Math.ceil((now - LP.gridStart) / loopSpb());
+        LP.schedTo = Math.max(now, LP.schedTo);
+      } else {
+        LP.bpm = v;
+      }
+    }
+
+    // One seamless cycle through the chord column's rows (inversions), then it repeats
+    function loopGenerateCycle() {
+      const chordCol = getVisibleFrets().find(f => f.chord);
+      const fretId = chordCol ? chordCol.id : 'c7';
+      const n = getChordRows(fretId).length;
+      const seq = [];
+      for (let i = 0; i < n; i++) seq.push(i);
+      if (cycleOpts.dir === 'down') seq.reverse();
+      else if (cycleOpts.dir === 'updown') for (let i = n - 2; i >= 1; i--) seq.push(i);
+      const per = cycleOpts.perBeat;
+      LP.events = seq.map((row, s) => ({ t: s / per, k: 'c', fretId, row }));
+      LP.patBeats = seq.length / per;
+      loopPlay();
+    }
+
+    function onLoopButton() {
+      ensureAudio();
+      if (LP.mode === 'countin' || LP.mode === 'rec') loopCancelRecord();
+      else if (LP.mode === 'play') loopStop();
+      else if (LP.events.length) loopPlay();
+      else loopStartRecord();
+    }
+
+    const loopBtn = document.getElementById('loop-btn');
+    const loopClearBtn = document.getElementById('loop-clear-btn');
+
+    function updateLoopUI() {
+      let txt = '\u25CF', cls = '';
+      if (LP.mode === 'countin') {
+        const left = Math.ceil((LP.recStart - audioCtx.currentTime) / loopSpb());
+        txt = String(Math.max(1, Math.min(LOOP_COUNT_IN, left)));
+        cls = 'rec';
+      } else if (LP.mode === 'rec') {
+        cls = 'rec';
+      } else if (LP.mode === 'play') {
+        txt = '\u25A0';
+        cls = 'playing';
+      } else if (LP.events.length) {
+        txt = '\u25B6';
+        cls = 'ready';
+      }
+      const key = txt + '|' + cls + '|' + (LP.events.length > 0);
+      if (key === LP.uiKey) return;
+      LP.uiKey = key;
+      loopBtn.textContent = txt;
+      loopBtn.className = 'corner-btn loop-btn ' + cls;
+      loopBtn.title = cls === 'rec' ? 'Cancel recording' : (cls === 'playing' ? 'Stop pattern' : (txt === '\u25B6' ? 'Play pattern' : 'Record a pattern'));
+      loopClearBtn.style.display = LP.events.length ? 'block' : 'none';
+    }
+
+    loopBtn.addEventListener('click', onLoopButton);
+    loopClearBtn.addEventListener('click', loopClear);
+    document.addEventListener('visibilitychange', () => { if (document.hidden && LP.mode !== 'idle') loopStop(); });
+
+    // ---- Options > Pattern tab wiring ----
+    const patBpmEl = document.getElementById('p-bpm');
+    const patBpmVal = document.getElementById('p-bpm-val');
+    patBpmEl.addEventListener('input', () => {
+      loopSetBpm(Number(patBpmEl.value));
+      patBpmVal.textContent = LP.bpm + ' BPM';
+    });
+    function bindPills(selector, attr, onPick) {
+      document.querySelectorAll(selector).forEach(btn => {
+        btn.addEventListener('click', () => { onPick(btn.dataset[attr]); syncPatternUI(); });
+      });
+    }
+    bindPills('[data-loop-beats]', 'loopBeats', v => { LP.beats = Number(v); });
+    bindPills('[data-loop-quant]', 'loopQuant', v => { LP.quant = Number(v); });
+    bindPills('[data-loop-click]', 'loopClick', v => { LP.click = v; });
+    bindPills('[data-cycle-dir]', 'cycleDir', v => { cycleOpts.dir = v; });
+    bindPills('[data-cycle-rate]', 'cycleRate', v => { cycleOpts.perBeat = Number(v); });
+    document.getElementById('cycle-go').addEventListener('click', () => { ensureAudio(); loopGenerateCycle(); });
+    document.getElementById('pattern-clear').addEventListener('click', loopClear);
+
+    function syncPatternUI() {
+      patBpmEl.value = LP.bpm;
+      patBpmVal.textContent = LP.bpm + ' BPM';
+      const mark = (sel, attr, val) => document.querySelectorAll(sel).forEach(b => {
+        b.classList.toggle('active', String(b.dataset[attr]) === String(val));
+      });
+      mark('[data-loop-beats]', 'loopBeats', LP.beats);
+      mark('[data-loop-quant]', 'loopQuant', LP.quant);
+      mark('[data-loop-click]', 'loopClick', LP.click);
+      mark('[data-cycle-dir]', 'cycleDir', cycleOpts.dir);
+      mark('[data-cycle-rate]', 'cycleRate', cycleOpts.perBeat);
+    }
 
     // =========================================================
     // 5. OPTIONS MODAL & COLUMN / TONE CONTROLS
@@ -2465,6 +3120,7 @@
     });
 
     function syncOptionsUI() {
+      syncPatternUI();
       // Column chips (active row keeps user order, the rest sit in the tray)
       renderColumnChips();
 
@@ -2772,6 +3428,7 @@
 
     function selectChordByKey(deg, inner) {
       if (state.pickerMode) return; // a pivot / key picker gesture is in progress
+      if (deg >= wheelCount()) return; // e.g. the blues wheel only has three slices
       if (deg === state.selectedDegree && inner === state.onParallel) return;
       state.selectedDegree = deg;
       state.onParallel = inner;
@@ -2783,9 +3440,14 @@
       if (e.ctrlKey || e.altKey || e.metaKey) return;
       const t = e.target;
       if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
-      if (optionsModal.classList.contains('open') || shaperModal.classList.contains('open')) return;
+      if (optionsModal.classList.contains('open') || shaperModal.classList.contains('open') || modeModal.classList.contains('open')) return;
 
-      if (e.code in KEY_TO_DEGREE) {
+      if (e.code === 'KeyL') {
+        if (!e.repeat) onLoopButton();
+      } else if (e.code === 'KeyM') {
+        e.preventDefault();
+        if (!e.repeat) openModeModal();
+      } else if (e.code in KEY_TO_DEGREE) {
         e.preventDefault();
         if (e.repeat) return;
         ensureAudio();
@@ -2851,6 +3513,7 @@
     }
 
     syncOptionsUI();
+    updateLoopUI();
     resizeCanvases();
   </script>
 </body>
