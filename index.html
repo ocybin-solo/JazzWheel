@@ -83,6 +83,46 @@
       color: #e2e8f0;
     }
 
+    /* Expression pad (button lives in the wheel panel's right-hand corner) */
+    .xy-btn {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 20;
+      background: rgba(30, 36, 51, 0.92);
+      border: 1px solid #334155;
+      color: #38bdf8;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 12px 18px;
+      border-radius: 999px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .xy-btn.top { bottom: auto; top: 10px; }
+
+    .xy-btn.active {
+      background: #1d4ed8;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    #xy-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: none;
+      z-index: 15;
+    }
+
+    #xy-overlay.show { display: block; }
+
     /* Rotate Overlay */
     #rotate-overlay {
       display: none;
@@ -555,11 +595,18 @@
   </div>
 
   <button id="fs-btn" class="corner-btn" type="button" aria-label="Toggle full screen">⛶ Full</button>
-  <button id="options-btn" class="corner-btn" type="button" aria-label="Open options">⚙ Options</button>
+  <button id="options-btn" class="corner-btn" type="button" aria-label="Open options">⚙ Opt</button>
 
   <main>
     <div id="left-pane">
       <canvas id="wheel-canvas"></canvas>
+      <svg id="xy-overlay" aria-hidden="true">
+        <line id="xy-line" x1="0" y1="0" x2="0" y2="0" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 4" opacity="0.8"/>
+        <circle id="xy-start" r="7" fill="none" stroke="#38bdf8" stroke-width="2"/>
+        <circle id="xy-puck" r="12" fill="#38bdf8" opacity="0.85"/>
+        <text id="xy-readout" fill="#f8fafc" stroke="#0f1117" stroke-width="4" stroke-linejoin="round" paint-order="stroke" font-size="13" font-weight="700" text-anchor="middle"></text>
+      </svg>
+      <button id="xy-btn" class="xy-btn" type="button" aria-label="Expression pad: hold and drag toward the wheel for vibrato and volume swell">&asymp; Expr</button>
     </div>
     <div id="right-pane">
       <canvas id="strum-canvas"></canvas>
@@ -614,6 +661,41 @@
             </div>
             <p class="hint-text">Every column starts on its lowest note and finishes right on the upper octave root.</p>
           </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Chord Column Behavior</div>
+            <div class="pill-row" id="latch-mode-row">
+              <button class="pill-btn" data-latch="latch" type="button">Latch</button>
+              <button class="pill-btn" data-latch="auto" type="button">Auto</button>
+              <button class="pill-btn" data-latch="momentary" type="button">Momentary</button>
+            </div>
+            <p class="hint-text"><strong>Latch:</strong> tap a chord and it keeps sounding; touch any other chord row and it switches straight to it. Tap the sounding row again (or press Space) to stop. <strong>Auto:</strong> a quick tap latches, a longer press or slide only sounds while held. <strong>Momentary:</strong> the chord sounds only while a finger is down.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Note Sustain</div>
+            <div class="pill-row">
+              <button class="pill-btn" data-sustain="dwell" type="button">Rest to hold</button>
+              <button class="pill-btn" data-sustain="off" type="button">Off (plucks only)</button>
+            </div>
+            <p class="hint-text">Rest a finger on a note and it sustains for as long as you stay on it; slide and the held note glides to the new pitch. Quick sweeps still pluck normally.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Expression Pad (&ldquo;Expr&rdquo; button by the wheel)</div>
+            <div class="zone-label">Controls</div>
+            <div class="pill-row">
+              <button class="pill-btn" data-expr-target="both" type="button">Notes + Chords</button>
+              <button class="pill-btn" data-expr-target="notes" type="button">Notes only</button>
+              <button class="pill-btn" data-expr-target="chords" type="button">Chords only</button>
+            </div>
+            <div class="zone-label">Button corner</div>
+            <div class="pill-row">
+              <button class="pill-btn" data-expr-corner="bottom" type="button">Bottom right</button>
+              <button class="pill-btn" data-expr-corner="top" type="button">Top right</button>
+            </div>
+            <p class="hint-text">Press and hold the button, then drag toward the wheel: left = vibrato, up (down if the button is at the top) = volume swell. Vibrato applies to sustained notes and latched chords; the swell also lifts plucks.</p>
+          </div>
         </div>
 
         <!-- TAB 2: TONE -->
@@ -659,7 +741,9 @@
               <li><strong>Hold Any Chord (Pivot Modulate):</strong> Press and hold a chord slice for 0.4s to open the Pivot Wheel—slide onto any matching key and release to modulate, or release in place on <em>CANCEL</em>.</li>
               <li><strong>Center Hub (Key &amp; Scale):</strong> Touch the center hub and drag outward across Major, Natural Minor, Harmonic Minor, or Melodic Minor around the Circle of Fifths.</li>
               <li><strong>Right Fretboard (Strum):</strong> Every column shows its notes as letter + scale degree (relative to the key). Slide vertically to strum across octaves, or horizontally to switch voicings (Triad, 7th, 9th, 13th, Dim7, Aug, Sus4, Shell, 6th, Add9, Rootless, or Scale). Reorder or toggle columns in Options.</li>
-              <li><strong>Chord Columns:</strong> Add a &ldquo;Chord&rdquo; column in Options. Press and hold a row to sustain the chord &mdash; each row is an inversion (Root, 1st, 2nd, 3rd). Slide up or down to change inversion. Press a second chord while holding the first, then lift the first: the sound glides to the second. Change chords on the wheel while holding and the notes glide to the new chord. Free fingers can still pluck the strum columns, as many at once as your screen reports. Chords and notes keep separate tones: pick which one you are editing at the top of the Tone tab. Chord tone uses attack, harmonics and shimmer, and decay sets the release.</li>
+              <li><strong>Keyboard:</strong> <kbd>1</kbd>&ndash;<kbd>6</kbd> pick I&ndash;vi on the outer ring and <kbd>~</kbd> (or <kbd>7</kbd>) picks vii&deg;. Hold <kbd>Shift</kbd> with any of them for the inner ring. <kbd>Space</kbd> or <kbd>Esc</kbd> stops a latched chord.</li>
+              <li><strong>Sustain &amp; Expression:</strong> Rest a finger on a strum note and it sustains while you stay on it; slide and it glides. Hold the <em>Expr</em> button by the wheel and drag toward the wheel: left adds vibrato, up adds a volume swell (applies to sustained notes and latched chords).</li>
+              <li><strong>Chord Columns:</strong> Add a &ldquo;Chord&rdquo; column in Options. Press and hold a row to sustain the chord &mdash; each row is an inversion (Root, 1st, 2nd, 3rd). Slide up or down to change inversion. Press a second chord while holding the first, then lift the first: the sound glides to the second. Change chords on the wheel while holding and the notes glide to the new chord. Chord columns have three behaviors in Options: Latch (default: tap to switch, tap the sounding row or press Space to stop), Auto, and Momentary. Free fingers can still pluck the strum columns, as many at once as your screen reports. Chords and notes keep separate tones: pick which one you are editing at the top of the Tone tab. Chord tone uses attack, harmonics and shimmer, and decay sets the release.</li>
             </ul>
           </div>
 
@@ -872,6 +956,10 @@
       tone: { ...TONE_PRESETS.harp },            // tone for strummed/plucked notes
       chordToneKey: 'harp',
       chordTone: { ...TONE_PRESETS.harp },       // tone for held chords (independent)
+      chordLatchMode: 'latch',                   // 'latch' | 'auto' | 'momentary'
+      noteSustain: 'dwell',                      // 'dwell' (rest a finger to hold) | 'off'
+      exprTarget: 'both',                        // expression pad drives 'notes' | 'chords' | 'both'
+      exprCorner: 'bottom',                      // expression pad button corner: 'bottom' | 'top'
       toneTarget: 'notes',                       // which tone the Options > Tone tab is editing
       pickerMode: null,
       hoverRootIndex: 0,
@@ -1027,6 +1115,8 @@
     // =========================================================
     let audioCtx = null;
     let masterGain = null;
+    // Buses for the expression pad: volume swell per group, plus a shared vibrato LFO
+    let noteBus = null, chordBus = null, vibLfo = null, vibNote = null, vibChord = null;
 
     function ensureAudio() {
       if (!audioCtx) {
@@ -1034,6 +1124,22 @@
         masterGain = audioCtx.createGain();
         masterGain.gain.value = 0.32;
         masterGain.connect(audioCtx.destination);
+
+        noteBus = audioCtx.createGain();
+        noteBus.connect(masterGain);
+        chordBus = audioCtx.createGain();
+        chordBus.connect(masterGain);
+
+        vibLfo = audioCtx.createOscillator();
+        vibLfo.type = 'sine';
+        vibLfo.frequency.value = 4.8;
+        vibNote = audioCtx.createGain();   // vibrato depth in cents (0 = off)
+        vibNote.gain.value = 0;
+        vibChord = audioCtx.createGain();
+        vibChord.gain.value = 0;
+        vibLfo.connect(vibNote);
+        vibLfo.connect(vibChord);
+        vibLfo.start();
       }
       if (audioCtx.state === 'suspended') {
         audioCtx.resume();
@@ -1074,7 +1180,7 @@
       env.gain.setValueAtTime(0.0001, now);
       env.gain.linearRampToValueAtTime(velocity, now + attack);
       env.gain.exponentialRampToValueAtTime(0.0001, now + attack + decay);
-      env.connect(masterGain);
+      env.connect(noteBus);
 
       const stopTime = now + attack + decay + 0.05;
 
@@ -1620,6 +1726,8 @@
     // Extra fingers wait; when the lead lifts, the sound glides to the next finger's chord.
     const chordTouches = [];
     let chordVoice = null;
+    let chordLatch = null;               // {fretId, row} of the chord kept sounding in Latch/Auto
+    const CHORD_TAP_MS = 250;            // Auto mode: shorter than this counts as a tap
 
     function chordSignature() {
       const c = getActiveChord();
@@ -1701,7 +1809,7 @@
       const out = ctx.createGain();
       out.gain.setValueAtTime(0.0001, now);
       out.gain.linearRampToValueAtTime(CHORD_DEFAULT_VOLUME, now + tone.attack);
-      out.connect(masterGain);
+      out.connect(chordBus);
 
       const slots = [];
       for (let i = 0; i < CHORD_SLOTS; i++) {
@@ -1714,6 +1822,7 @@
         const main = ctx.createOscillator();
         main.setPeriodicWave(wave);
         main.frequency.value = f0;
+        vibChord.connect(main.detune);
         const mainGain = ctx.createGain();
         mainGain.gain.value = tone.hSum / tone.total;
         main.connect(mainGain);
@@ -1725,6 +1834,7 @@
           const osc = ctx.createOscillator();
           osc.type = 'sine';
           osc.frequency.value = Math.min(18000, f0 * mult);
+          vibChord.connect(osc.detune);
           const g = ctx.createGain();
           g.gain.value = lvl / tone.total;
           osc.connect(g);
@@ -1776,9 +1886,26 @@
       const rect = strumCanvas.getBoundingClientRect();
       const row = chordRowAt(y, rect.height, getChordRows(fret.id).length);
       try { strumCanvas.setPointerCapture(e.pointerId); } catch (_) {}
-      chordTouches.push({ pointerId: e.pointerId, fretId: fret.id, row });
-      if (!chordVoice) chordVoice = startChordVoice(fret.id, row);
-      // otherwise the new finger waits until the lead finger lets go
+      const touch = {
+        pointerId: e.pointerId, fretId: fret.id, row,
+        downAt: performance.now(), moved: false, startedOnLatched: false
+      };
+      const mode = state.chordLatchMode;
+
+      if (mode === 'momentary') {
+        chordTouches.push(touch);
+        if (!chordVoice) chordVoice = startChordVoice(fret.id, row);
+        // otherwise the new finger waits until the lead finger lets go
+      } else {
+        touch.startedOnLatched = !!chordLatch && chordLatch.fretId === fret.id && chordLatch.row === row;
+        chordTouches.push(touch);
+        if (!touch.startedOnLatched) {
+          // Latch / Auto: the newest press takes over straight away (glide)
+          if (!chordVoice) chordVoice = startChordVoice(fret.id, row);
+          else retuneChordVoice(chordVoice, fret.id, row);
+          chordLatch = { fretId: fret.id, row };
+        }
+      }
       drawStrumPad();
     }
 
@@ -1791,29 +1918,58 @@
       if (target.fretId === touch.fretId && target.row === touch.row) return;
       touch.fretId = target.fretId;
       touch.row = target.row;
-      if (touch === chordTouches[0] && chordVoice) retuneChordVoice(chordVoice, touch.fretId, touch.row);
+      touch.moved = true;
+      if (state.chordLatchMode === 'momentary') {
+        if (touch === chordTouches[0] && chordVoice) retuneChordVoice(chordVoice, touch.fretId, touch.row);
+      } else if (chordVoice) {
+        retuneChordVoice(chordVoice, touch.fretId, touch.row);
+        chordLatch = { fretId: touch.fretId, row: touch.row };
+      }
       drawStrumPad();
+    }
+
+    function stopChordSound() {
+      if (chordVoice) releaseChordVoice(chordVoice);
+      chordVoice = null;
+      chordLatch = null;
     }
 
     function endChordTouch(pointerId) {
       const idx = chordTouches.findIndex(t => t.pointerId === pointerId);
       if (idx < 0) return;
+      const touch = chordTouches[idx];
       chordTouches.splice(idx, 1);
-      if (chordTouches.length === 0) {
-        if (chordVoice) releaseChordVoice(chordVoice);
-        chordVoice = null;
-      } else if (idx === 0 && chordVoice) {
-        // lead finger lifted while another is down: slide to that finger's chord
-        retuneChordVoice(chordVoice, chordTouches[0].fretId, chordTouches[0].row);
+      const mode = state.chordLatchMode;
+
+      if (mode === 'momentary') {
+        if (chordTouches.length === 0) {
+          stopChordSound();
+        } else if (idx === 0 && chordVoice) {
+          // lead finger lifted while another is down: slide to that finger's chord
+          retuneChordVoice(chordVoice, chordTouches[0].fretId, chordTouches[0].row);
+        }
+      } else if (touch.startedOnLatched && !touch.moved) {
+        stopChordSound();                      // tapping the sounding chord switches it off
+      } else if (mode === 'auto') {
+        const quickTap = !touch.moved && (performance.now() - touch.downAt) < CHORD_TAP_MS;
+        if (!quickTap) {
+          // a long press or slide is momentary: lifting ends it (or hands over to another finger)
+          if (chordTouches.length === 0) {
+            stopChordSound();
+          } else if (chordVoice) {
+            const last = chordTouches[chordTouches.length - 1];
+            retuneChordVoice(chordVoice, last.fretId, last.row);
+            chordLatch = { fretId: last.fretId, row: last.row };
+          }
+        }
       }
       drawStrumPad();
     }
 
     function endAllChordTouches() {
-      if (chordTouches.length === 0 && !chordVoice) return;
+      if (chordTouches.length === 0 && !chordVoice && !chordLatch) return;
       chordTouches.length = 0;
-      if (chordVoice) releaseChordVoice(chordVoice);
-      chordVoice = null;
+      stopChordSound();
       drawStrumPad();
     }
 
@@ -1827,8 +1983,8 @@
       const pad = 3;
       rows.forEach((r, k) => {
         const y0 = h - bottom - (k + 1) * bandH;
-        const isLead = chordTouches.length > 0 && chordTouches[0].fretId === fret.id && chordTouches[0].row === k;
-        const isWaiting = !isLead && chordTouches.some((t, i) => i > 0 && t.fretId === fret.id && t.row === k);
+        const isLead = !!chordVoice && chordVoice.fretId === fret.id && chordVoice.row === k;
+        const isWaiting = !isLead && chordTouches.some(t => t.fretId === fret.id && t.row === k);
         sCtx.globalAlpha = isLead ? 0.92 : (isWaiting ? 0.5 : 0.15);
         sCtx.fillStyle = fret.color;
         sCtx.fillRect(fx + pad, y0 + pad, fretW - pad * 2, bandH - pad * 2);
@@ -1883,6 +2039,7 @@
 
       const fretW = w / visibleFrets.length;
       const touchedCols = new Set([...strumPointers.values()].map(sp => sp.col));
+      const heldNotes = new Set([...strumPointers.values()].filter(sp => sp.sustain).map(sp => sp.lastCol + ':' + sp.last));
 
       visibleFrets.forEach((fret, idx) => {
         const fx = idx * fretW;
@@ -1929,7 +2086,7 @@
           const y = padTop + i * stepY;
           const isOctaveRoot = (noteIdx % patternLen) === 0;
           const lastHit = state.activeStrings.get(idx + ':' + noteIdx) || 0;
-          const glow = Math.max(0, 1 - (now - lastHit) / 450);
+          const glow = heldNotes.has(idx + ':' + noteIdx) ? 1 : Math.max(0, 1 - (now - lastHit) / 450);
 
           sCtx.beginPath();
           sCtx.moveTo(fx, y);
@@ -2029,8 +2186,14 @@
       if (sp.last !== noteIdx || sp.lastCol !== sp.col) {
         sp.last = noteIdx;
         sp.lastCol = sp.col;
-        pluckNote(notes[noteIdx], 0.8);
+        const midi = notes[noteIdx];
         state.activeStrings.set(sp.col + ':' + noteIdx, performance.now());
+        if (sp.sustain) {
+          glideSustainNote(sp.sustain, midi);   // a held note glides to the new pitch
+        } else {
+          pluckNote(midi, 0.8);
+          armDwell(sp, midi);                   // rest here and it will start to sustain
+        }
       }
       drawStrumPad();
     }
@@ -2047,7 +2210,7 @@
         return;
       }
       if (strumPointers.has(e.pointerId)) return;
-      const sp = { col: null, last: -1, lastCol: -1 };
+      const sp = { id: e.pointerId, col: null, last: -1, lastCol: -1, dwellTimer: null, sustain: null };
       strumPointers.set(e.pointerId, sp);
       try { strumCanvas.setPointerCapture(e.pointerId); } catch (_) {}
       triggerStrumAt(e.clientX - downRect.left, e.clientY - downRect.top, sp);
@@ -2063,10 +2226,10 @@
 
     function handleStrumPointerUp(e) {
       if (findChordTouch(e.pointerId)) { endChordTouch(e.pointerId); return; }
-      if (strumPointers.delete(e.pointerId)) drawStrumPad();
+      if (endStrumPointer(e.pointerId)) drawStrumPad();
     }
 
-    window.addEventListener('blur', () => { strumPointers.clear(); });
+    window.addEventListener('blur', () => { [...strumPointers.keys()].forEach(endStrumPointer); });
 
     strumCanvas.addEventListener('pointerup', handleStrumPointerUp);
     strumCanvas.addEventListener('pointercancel', handleStrumPointerUp);
@@ -2296,6 +2459,15 @@
       });
     });
 
+    document.querySelectorAll('[data-latch]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        // switching mode while a chord rings: let it go so nothing gets stuck
+        endAllChordTouches();
+        state.chordLatchMode = btn.dataset.latch;
+        syncOptionsUI();
+      });
+    });
+
     document.querySelectorAll('[data-tone-target]').forEach(btn => {
       btn.addEventListener('click', () => {
         state.toneTarget = btn.dataset.toneTarget;
@@ -2327,6 +2499,23 @@
       document.querySelectorAll('[data-octaves]').forEach(btn => {
         btn.classList.toggle('active', Number(btn.dataset.octaves) === state.octavesPerColumn);
       });
+
+      // Chord column behavior highlights
+      document.querySelectorAll('[data-latch]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.latch === state.chordLatchMode);
+      });
+
+      // Sustain + expression pad highlights
+      document.querySelectorAll('[data-sustain]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.sustain === state.noteSustain);
+      });
+      document.querySelectorAll('[data-expr-target]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.exprTarget === state.exprTarget);
+      });
+      document.querySelectorAll('[data-expr-corner]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.exprCorner === state.exprCorner);
+      });
+      document.getElementById('xy-btn').classList.toggle('top', state.exprCorner === 'top');
 
       // Tone preset highlights (for whichever tone is being edited)
       const tk = toneKeysFor(state.toneTarget);
@@ -2588,6 +2777,221 @@
       if (e.target === shaperModal) {
         shaperModal.classList.remove('open');
         openOptionsModal();
+      }
+    });
+
+    // =========================================================
+    // 6a. NOTE SUSTAIN (rest to hold, slide to glide) + EXPRESSION PAD
+    // =========================================================
+    const SUSTAIN_DWELL_MS = 150;   // rest this long on a note and it starts to sustain
+    const SUSTAIN_LEVEL = 0.5;      // resting level (a pluck peaks at 0.8)
+    const SUSTAIN_GLIDE = 0.03;     // time constant (s) when a held note slides to a new pitch
+    const EXPR_MAX_SWELL = 0.7;     // volume swell: up to +70%
+    const EXPR_MAX_CENTS = 40;      // vibrato depth at full travel (+/- cents)
+
+    function startSustainNote(midi) {
+      const ctx = ensureAudio();
+      const now = ctx.currentTime;
+      const tone = chordToneSettings(state.tone);       // same tone engine as chords, using the NOTE tone
+      const wave = ctx.createPeriodicWave(tone.real, tone.imag);
+      const f0 = midiToFreq(midi);
+
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, now);
+      out.gain.linearRampToValueAtTime(SUSTAIN_LEVEL, now + Math.max(0.06, Math.min(0.4, tone.attack)));
+      out.connect(noteBus);
+
+      const oscs = [];
+      const main = ctx.createOscillator();
+      main.setPeriodicWave(wave);
+      main.frequency.value = f0;
+      vibNote.connect(main.detune);
+      const mainGain = ctx.createGain();
+      mainGain.gain.value = tone.hSum / tone.total;
+      main.connect(mainGain);
+      mainGain.connect(out);
+      main.start(now);
+      oscs.push({ osc: main, mult: 1 });
+
+      tone.extras.forEach(([mult, lvl]) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = Math.min(18000, f0 * mult);
+        vibNote.connect(osc.detune);
+        const g = ctx.createGain();
+        g.gain.value = lvl / tone.total;
+        osc.connect(g);
+        g.connect(out);
+        osc.start(now);
+        oscs.push({ osc, mult });
+      });
+      return { out, oscs, release: tone.release, midi };
+    }
+
+    function glideSustainNote(voice, midi) {
+      const t = audioCtx.currentTime;
+      const f0 = midiToFreq(midi);
+      voice.oscs.forEach(({ osc, mult }) => {
+        osc.frequency.setTargetAtTime(Math.min(18000, f0 * mult), t, SUSTAIN_GLIDE);
+      });
+      voice.midi = midi;
+    }
+
+    function releaseSustainNote(voice) {
+      const t = audioCtx.currentTime;
+      const rel = voice.release;
+      voice.out.gain.cancelScheduledValues(t);
+      voice.out.gain.setValueAtTime(Math.max(0.0001, voice.out.gain.value), t);
+      voice.out.gain.exponentialRampToValueAtTime(0.0001, t + rel);
+      voice.oscs.forEach(({ osc }) => osc.stop(t + rel + 0.05));
+      setTimeout(() => { try { voice.out.disconnect(); } catch (_) {} }, (rel + 0.3) * 1000);
+    }
+
+    // After a pluck, wait; if the finger is still resting on that note, start sustaining it
+    function armDwell(sp, midi) {
+      if (sp.dwellTimer) { clearTimeout(sp.dwellTimer); sp.dwellTimer = null; }
+      if (state.noteSustain !== 'dwell') return;
+      sp.dwellTimer = setTimeout(() => {
+        sp.dwellTimer = null;
+        if (!strumPointers.has(sp.id) || sp.sustain) return;
+        sp.sustain = startSustainNote(midi);
+        drawStrumPad();
+      }, SUSTAIN_DWELL_MS);
+    }
+
+    function endStrumPointer(pointerId) {
+      const sp = strumPointers.get(pointerId);
+      if (!sp) return false;
+      if (sp.dwellTimer) clearTimeout(sp.dwellTimer);
+      if (sp.sustain) releaseSustainNote(sp.sustain);
+      strumPointers.delete(pointerId);
+      return true;
+    }
+
+    // swell / vib are 0..1; routed to notes, chords or both
+    function applyExpression(swell, vib) {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      const toNotes = state.exprTarget !== 'chords';
+      const toChords = state.exprTarget !== 'notes';
+      noteBus.gain.setTargetAtTime(1 + (toNotes ? swell * EXPR_MAX_SWELL : 0), t, 0.04);
+      chordBus.gain.setTargetAtTime(1 + (toChords ? swell * EXPR_MAX_SWELL : 0), t, 0.04);
+      vibNote.gain.setTargetAtTime(toNotes ? vib * EXPR_MAX_CENTS : 0, t, 0.05);
+      vibChord.gain.setTargetAtTime(toChords ? vib * EXPR_MAX_CENTS : 0, t, 0.05);
+      vibLfo.frequency.setTargetAtTime(4.8 + vib * 2.2, t, 0.1);
+    }
+
+    const xyBtn = document.getElementById('xy-btn');
+    const xyOverlay = document.getElementById('xy-overlay');
+    const xyLine = document.getElementById('xy-line');
+    const xyStart = document.getElementById('xy-start');
+    const xyPuck = document.getElementById('xy-puck');
+    const xyReadout = document.getElementById('xy-readout');
+    const leftPane = document.getElementById('left-pane');
+    let xyDrag = null;   // { pointerId, x0, y0 }
+
+    function xyUpdate(e) {
+      const pr = leftPane.getBoundingClientRect();
+      const range = Math.max(110, Math.min(pr.width, pr.height) * 0.5);
+      const towardWheelY = state.exprCorner === 'top' ? (e.clientY - xyDrag.y0) : (xyDrag.y0 - e.clientY);
+      const vib = Math.max(0, Math.min(1, (xyDrag.x0 - e.clientX) / range));
+      const swell = Math.max(0, Math.min(1, towardWheelY / range));
+      applyExpression(swell, vib);
+
+      const sx = xyDrag.x0 - pr.left, sy = xyDrag.y0 - pr.top;
+      const px = e.clientX - pr.left, py = e.clientY - pr.top;
+      xyLine.setAttribute('x1', sx); xyLine.setAttribute('y1', sy);
+      xyLine.setAttribute('x2', px); xyLine.setAttribute('y2', py);
+      xyStart.setAttribute('cx', sx); xyStart.setAttribute('cy', sy);
+      xyPuck.setAttribute('cx', px); xyPuck.setAttribute('cy', py);
+      xyReadout.setAttribute('x', Math.max(70, Math.min(pr.width - 70, px)));
+      xyReadout.setAttribute('y', Math.max(18, py - 22));
+      xyReadout.textContent =
+        'Vib ' + Math.round(vib * EXPR_MAX_CENTS) + '\u00A2  \u00B7  Vol +' + Math.round(swell * EXPR_MAX_SWELL * 100) + '%';
+    }
+
+    function xyEnd(e) {
+      if (!xyDrag || (e && e.pointerId !== xyDrag.pointerId)) return;
+      xyDrag = null;
+      xyBtn.classList.remove('active');
+      xyOverlay.classList.remove('show');
+      applyExpression(0, 0);
+    }
+
+    xyBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      ensureAudio();
+      if (xyDrag) return;
+      xyDrag = { pointerId: e.pointerId, x0: e.clientX, y0: e.clientY };
+      try { xyBtn.setPointerCapture(e.pointerId); } catch (_) {}
+      xyBtn.classList.add('active');
+      xyOverlay.classList.add('show');
+      xyUpdate(e);
+    });
+    xyBtn.addEventListener('pointermove', (e) => {
+      if (xyDrag && e.pointerId === xyDrag.pointerId) xyUpdate(e);
+    });
+    xyBtn.addEventListener('pointerup', xyEnd);
+    xyBtn.addEventListener('pointercancel', xyEnd);
+    xyBtn.addEventListener('contextmenu', e => e.preventDefault());
+    window.addEventListener('blur', () => xyEnd(null));
+
+    document.querySelectorAll('[data-sustain]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.noteSustain = btn.dataset.sustain;
+        syncOptionsUI();
+      });
+    });
+    document.querySelectorAll('[data-expr-target]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.exprTarget = btn.dataset.exprTarget;
+        syncOptionsUI();
+      });
+    });
+    document.querySelectorAll('[data-expr-corner]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.exprCorner = btn.dataset.exprCorner;
+        syncOptionsUI();
+      });
+    });
+
+    // =========================================================
+    // 6b. KEYBOARD SHORTCUTS
+    //   1-6 = I..vi (outer ring), ~ (or 7) = vii deg, Shift = inner ring
+    //   Space / Esc = stop a latched chord
+    // Keys are matched by physical position (event.code) so Shift never changes the key.
+    // =========================================================
+    const KEY_TO_DEGREE = {
+      Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5,
+      Backquote: 6, Digit7: 6
+    };
+
+    function selectChordByKey(deg, inner) {
+      if (state.pickerMode) return; // a pivot / key picker gesture is in progress
+      if (deg === state.selectedDegree && inner === state.onParallel) return;
+      state.selectedDegree = deg;
+      state.onParallel = inner;
+      drawWheel();
+      drawStrumPad();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const t = e.target;
+      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+      if (optionsModal.classList.contains('open') || shaperModal.classList.contains('open')) return;
+
+      if (e.code in KEY_TO_DEGREE) {
+        e.preventDefault();
+        if (e.repeat) return;
+        ensureAudio();
+        selectChordByKey(KEY_TO_DEGREE[e.code], e.shiftKey);
+      } else if (e.code === 'Space' || e.code === 'Escape') {
+        if (e.code === 'Space') e.preventDefault();
+        if (e.repeat) return;
+        chordTouches.length = 0;
+        stopChordSound();
+        drawStrumPad();
       }
     });
 
