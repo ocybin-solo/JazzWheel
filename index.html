@@ -587,12 +587,22 @@
           <div class="opt-group">
             <div class="opt-group-title">Quick Column Layouts</div>
             <div class="pill-row">
-              <button class="pill-btn" data-layout="standard" type="button">Standard (Tri/7/9/Dim)</button>
-              <button class="pill-btn" data-layout="withchord" type="button">Strum + 7th Chord</button>
-              <button class="pill-btn" data-layout="core" type="button">Core (4 cols)</button>
+              <button class="pill-btn" data-layout="arpchord" type="button">Interlocking + 7th Chord (Default)</button>
+              <button class="pill-btn" data-layout="arpeggio" type="button">Interlocking (1-3-5-7 + 9-11-13-8)</button>
+              <button class="pill-btn" data-layout="arpbass" type="button">Bass + Interlocking (4 cols)</button>
+              <button class="pill-btn" data-layout="standard" type="button">Classic (Tri/7/9/Dim)</button>
               <button class="pill-btn" data-layout="jazz" type="button">Jazz Extensions (5 cols)</button>
               <button class="pill-btn" data-layout="full" type="button">Full Palette (7 cols)</button>
             </div>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Color / Extension Intervals (9th, 11th, 13th)</div>
+            <div class="pill-row" id="color-mode-row">
+              <button class="pill-btn" data-color-mode="diatonic" type="button">Scale Diatonic (Default)</button>
+              <button class="pill-btn" data-color-mode="fixed" type="button">Chord Root (9, 11, 13)</button>
+            </div>
+            <p class="hint-text"><strong>Scale Diatonic:</strong> picks the 2nd, 4th, and 6th notes from the active key &amp; scale so extensions stay inside the key (e.g., &flat;9 on iii, &sharp;11 on IV). <strong>Chord Root:</strong> always uses natural 9 (+2), 11 (+5), and 13 (+9) above the selected chord.</p>
           </div>
 
           <div class="opt-group">
@@ -605,14 +615,22 @@
           </div>
 
           <div class="opt-group">
-            <div class="opt-group-title">Octaves Per Column (capped on top octave root)</div>
+            <div class="opt-group-title">Starting Octave &amp; Span</div>
+            <div class="zone-label">Base Octave (Bottom of Strum Columns)</div>
+            <div class="pill-row" id="base-octave-row">
+              <button class="pill-btn" data-base-oct="1" type="button">Oct 1 (Sub Bass)</button>
+              <button class="pill-btn" data-base-oct="2" type="button">Oct 2 (Bass)</button>
+              <button class="pill-btn" data-base-oct="3" type="button">Oct 3 (Default)</button>
+              <button class="pill-btn" data-base-oct="4" type="button">Oct 4 (High)</button>
+            </div>
+            <div class="zone-label">Octaves Per Column</div>
             <div class="pill-row" id="octave-count-row">
               <button class="pill-btn" data-octaves="1" type="button">1 Octave</button>
               <button class="pill-btn" data-octaves="2" type="button">2 Octaves</button>
               <button class="pill-btn" data-octaves="3" type="button">3 Octaves</button>
               <button class="pill-btn" data-octaves="4" type="button">4 Octaves</button>
             </div>
-            <p class="hint-text">Every column starts on its lowest note and finishes right on the upper octave root.</p>
+            <p class="hint-text"><strong>Base Octave</strong> shifts the entire fretboard down into Bass (Oct 2) or Sub Bass (Oct 1, down to ~32 Hz). You can also add the dedicated <strong>Bass 1-3-5-7</strong> and <strong>Bass 9-11-13-8</strong> columns (1 octave lower than the main columns) from Available columns.</p>
           </div>
 
           <div class="opt-group">
@@ -835,33 +853,38 @@
       }
     };
 
-    // Full catalog of available columns (13th sits right after 9th; Scale is optional)
+    // Full catalog of available columns
     const ALL_FRETS = [
-      { id: 'triad', label: 'Triad', color: '#a78bfa' },
-      { id: 'base',  label: '7th',   color: '#38bdf8' },
-      { id: 'ext9',  label: '9th',   color: '#34d399' },
-      { id: 'ext13', label: '13th',  color: '#2dd4bf' },
-      { id: 'dim7',  label: 'Dim7',  color: '#f472b6' },
-      { id: 'aug',   label: 'Aug',   color: '#fbbf24' },
-      { id: 'sus4',  label: 'Sus4',  color: '#fb923c' },
-      { id: 'shell', label: 'Shell', color: '#f87171' },   // R-3-7 guitar/piano shell voicing
-      { id: 'six',   label: '6th',   color: '#a3e635' },   // triad + 6th
-      { id: 'add9',  label: 'Add9',  color: '#22d3ee' },   // triad + 9th, no 7th
-      { id: 'root',  label: 'Rootless', color: '#e879f9' }, // 3-5-7-9 (Evans-style A voicing)
-      { id: 'scale', label: 'Scale', color: '#818cf8' },
+      { id: 'core1357', label: '1-3-5-7',      color: '#38bdf8' }, // pure 4-note chord tones per octave (no top cap)
+      { id: 'color911', label: '9-11-13-8',    color: '#34d399' }, // pure extensions + octave root, pitch-aligned with 1-3-5-7
+      { id: 'bass1357', label: 'Bass 1-3-5-7', color: '#f59e0b' }, // interlocking chord tones 1 octave lower
+      { id: 'bass911',  label: 'Bass 9-11-8',  color: '#fb923c' }, // interlocking extensions + octave 1 octave lower
+      { id: 'triad',    label: 'Triad',        color: '#a78bfa' },
+      { id: 'base',     label: '7th',       color: '#60a5fa' },
+      { id: 'ext9',     label: '9th',       color: '#2dd4bf' },
+      { id: 'ext13',    label: '13th',      color: '#14b8a6' },
+      { id: 'dim7',     label: 'Dim7',      color: '#f472b6' },
+      { id: 'aug',      label: 'Aug',       color: '#fbbf24' },
+      { id: 'sus4',     label: 'Sus4',      color: '#fb923c' },
+      { id: 'shell',    label: 'Shell',     color: '#f87171' }, // R-3-7 guitar/piano shell voicing
+      { id: 'six',      label: '6th',       color: '#a3e635' }, // triad + 6th
+      { id: 'add9',     label: 'Add9',      color: '#22d3ee' }, // triad + 9th, no 7th
+      { id: 'root',     label: 'Rootless',  color: '#e879f9' }, // 3-5-7-9 (Evans-style A voicing)
+      { id: 'scale',    label: 'Scale',     color: '#818cf8' },
       // Chord columns: hold a finger to sustain the chord; each row is an inversion
-      { id: 'cTriad', label: 'Triad', color: '#a78bfa', chord: true },
-      { id: 'c7',     label: '7th',   color: '#38bdf8', chord: true },
-      { id: 'c9',     label: '9th',   color: '#34d399', chord: true },  // R-3-7-9 (5th left out -> 4 rows)
-      { id: 'c13',    label: '13th',  color: '#2dd4bf', chord: true }   // R-3-7-13
+      { id: 'cTriad',   label: 'Triad',     color: '#a78bfa', chord: true },
+      { id: 'c7',       label: '7th',       color: '#38bdf8', chord: true },
+      { id: 'c9',       label: '9th',       color: '#34d399', chord: true }, // R-3-7-9 (5th left out -> 4 rows)
+      { id: 'c13',      label: '13th',      color: '#2dd4bf', chord: true }  // R-3-7-13
     ];
 
     const LAYOUT_PRESETS = {
-      standard: ['triad', 'base', 'ext9', 'dim7'],
-      withchord: ['triad', 'base', 'ext9', 'c7'],
-      core: ['triad', 'base', 'ext9', 'sus4'],
-      jazz: ['triad', 'base', 'ext9', 'ext13', 'sus4'],
-      full: ['triad', 'base', 'ext9', 'ext13', 'dim7', 'aug', 'sus4']
+      arpchord:  ['core1357', 'color911', 'c7'],
+      arpeggio:  ['core1357', 'color911'],
+      arpbass:   ['bass1357', 'bass911', 'core1357', 'color911'],
+      standard:  ['triad', 'base', 'ext9', 'dim7'],
+      jazz:      ['triad', 'base', 'ext9', 'ext13', 'sus4'],
+      full:      ['triad', 'base', 'ext9', 'ext13', 'dim7', 'aug', 'sus4']
     };
 
     const TONE_PRESETS = {
@@ -876,9 +899,11 @@
       rootIndex: 0,
       scaleKey: 'major',
       selectedDegree: 0,
-      enabledFretIds: [...LAYOUT_PRESETS.standard], // ordered list = left-to-right column order on the strum pad
+      enabledFretIds: [...LAYOUT_PRESETS.arpchord], // default: interlocking 1-3-5-7 + 9-11-13-8 + 7th Chord
       activeFret: 0,                            // index into getVisibleFrets()
-      octavesPerColumn: 3,                      // 1 to 4 octaves (+ top octave root cap)
+      baseOctave: 3,                            // 1 (C1 = MIDI 24) to 4 (C4 = MIDI 60); default 3 (C3 = MIDI 48)
+      octavesPerColumn: 3,                      // 1 to 4 octaves
+      colorExtensionMode: 'diatonic',           // 'diatonic' (scale 2nd/4th/6th) | 'fixed' (chord-root 9/11/13)
       toneKey: 'harp',
       tone: { ...TONE_PRESETS.harp },            // tone for strummed/plucked notes
       chordToneKey: 'harp',
@@ -973,25 +998,61 @@
       return getArpeggioNotes(visibleFrets[safeIdx].id);
     }
 
+    // Computes the 9th (2nd), 11th (4th), and 13th (6th) semitone offsets above the active chord root.
+    // In 'diatonic' mode, pulls the 2nd, 4th, and 6th degrees of the current scale relative to the chord;
+    // in 'fixed' mode, uses natural 9th (+2), 11th (+5), and 13th (+9) above the chord root.
+    function getChordColorOffsets(current) {
+      if (state.colorExtensionMode === 'fixed') {
+        return { ninth: 2, eleventh: 5, thirteenth: 9 };
+      }
+      const scale = SCALES[state.scaleKey];
+      const deg = current.degree;
+      const rootSemi = scale.intervals[deg];
+      const relSemi = (stepOffset) => {
+        const idx = (deg + stepOffset) % 7;
+        const oct = Math.floor((deg + stepOffset) / 7) * 12;
+        return (scale.intervals[idx] + oct) - rootSemi;
+      };
+      return {
+        ninth: relSemi(1),      // scale 2nd above chord root (e.g., 2 or b2)
+        eleventh: relSemi(3),   // scale 4th above chord root (e.g., 4 or #4)
+        thirteenth: relSemi(5)  // scale 6th above chord root (e.g., 6 or b6)
+      };
+    }
+
     // Notes for any strum column, so every column can show its own strings
     function getArpeggioNotes(fretType) {
       const current = getActiveChord();
+      const colors = getChordColorOffsets(current);
+      const octBase = 12 * (state.baseOctave + 1); // Oct 1 = 24 (C1), Oct 2 = 36 (C2), Oct 3 = 48 (C3)
 
-      let baseMidi = 48 + current.root; // C3 range
+      let baseMidi = octBase + current.root;
       let pattern = [];
+      let capTopOctave = true;
 
-      if (fretType === 'scale') {
-        baseMidi = 48 + state.rootIndex;
+      if (fretType === 'core1357' || fretType === 'bass1357') {
+        if (fretType === 'bass1357') baseMidi = Math.max(24, baseMidi - 12);
+        // Pure 1-3-5-7 per octave without top root cap so row 4 (7th) aligns horizontally with row 4 (8th/Root)
+        pattern = current.intervals.slice(0, 4);
+        capTopOctave = false;
+      } else if (fretType === 'color911' || fretType === 'bass911') {
+        if (fretType === 'bass911') baseMidi = Math.max(24, baseMidi - 12);
+        // Pure 9-11-13-8 per octave in strict ascending pitch order (rows 1..4 = 9, 11, 13, 8)
+        pattern = [colors.ninth, colors.eleventh, colors.thirteenth, 12];
+        capTopOctave = false;
+      } else if (fretType === 'scale') {
+        baseMidi = octBase + state.rootIndex;
         pattern = SCALES[state.scaleKey].intervals;
       } else if (fretType === 'triad') {
         pattern = current.intervals.slice(0, 3);
       } else if (fretType === 'base') {
         pattern = current.intervals;
       } else if (fretType === 'ext9') {
-        pattern = [...current.intervals, 14];
+        // Ascending pitch order within the octave: 1 - 2(9) - 3 - 5 - 7 (+ top root cap)
+        pattern = [0, colors.ninth, current.intervals[1], current.intervals[2], current.intervals[3]];
       } else if (fretType === 'ext13') {
-        // 13th voicing: chord tones + 9th (14) + 13th (21 -> 9 semitones above octave)
-        pattern = [...current.intervals, 14, 21];
+        // Ascending pitch order within the octave: 1 - 2(9) - 3 - 5 - 6(13) - 7 (+ top root cap)
+        pattern = [0, colors.ninth, current.intervals[1], current.intervals[2], colors.thirteenth, current.intervals[3]];
       } else if (fretType === 'dim7') {
         // Follows chord quality:
         //  - minor-third chords (m7, m(maj7), m7b5, dim7): true dim7 on the chord root (m6b5 colour)
@@ -1005,11 +1066,12 @@
       } else if (fretType === 'shell') {
         pattern = [0, current.intervals[1], current.intervals[3]];
       } else if (fretType === 'six') {
-        pattern = [...current.intervals.slice(0, 3), 9];
+        pattern = [...current.intervals.slice(0, 3), colors.thirteenth];
       } else if (fretType === 'add9') {
-        pattern = [...current.intervals.slice(0, 3), 14];
+        pattern = [0, colors.ninth, current.intervals[1], current.intervals[2]];
       } else if (fretType === 'root') {
-        pattern = [current.intervals[1], current.intervals[2], current.intervals[3], 14];
+        // Ascending rootless voicing within the octave: 2(9) - 3 - 5 - 7
+        pattern = [colors.ninth, current.intervals[1], current.intervals[2], current.intervals[3]];
       }
 
       const octaves = state.octavesPerColumn;
@@ -1020,10 +1082,14 @@
         const interval = pattern[i % pattern.length];
         strings.push(baseMidi + interval + octaveShift);
       }
-      // Cap the column on the exact octave of its lowest note
-      strings.push(baseMidi + pattern[0] + octaves * 12);
+      if (capTopOctave) {
+        // Cap the column on the exact octave of its lowest note
+        strings.push(baseMidi + pattern[0] + octaves * 12);
+      }
 
-      return { notes: strings, patternLen: pattern.length };
+      // Highlight the root note of the chord in every octave (e.g., index 0 in 1-3-5-7, index 3 in 9-11-13-8)
+      const rootIdxInPattern = pattern.findIndex(iv => (iv % 12) === 0);
+      return { notes: strings, patternLen: pattern.length, rootIdxInPattern };
     }
 
     function midiToFreq(midi) {
@@ -1977,7 +2043,7 @@
         if (fret.chord) return;
         const fx = idx * fretW;
         const isActiveCol = idx === state.activeFret || touchedCols.has(idx);
-        const { notes, patternLen } = getArpeggioNotes(fret.id);
+        const { notes, patternLen, rootIdxInPattern } = getArpeggioNotes(fret.id);
         const stringCount = notes.length;
         const { padTop, stepY } = getStrumGeometry(w, h, stringCount);
         const basePillR = Math.max(6, Math.min(11, stepY * 0.42));
@@ -1987,7 +2053,7 @@
         for (let i = 0; i < stringCount; i++) {
           const noteIdx = stringCount - 1 - i; // Highest pitch at top, lowest at bottom
           const y = padTop + i * stepY;
-          const isOctaveRoot = (noteIdx % patternLen) === 0;
+          const isOctaveRoot = rootIdxInPattern >= 0 && (noteIdx % patternLen) === rootIdxInPattern;
           const lastHit = state.activeStrings.get(idx + ':' + noteIdx) || 0;
           const glow = Math.max(0, 1 - (now - lastHit) / 450);
 
@@ -2321,6 +2387,24 @@
       });
     });
 
+    // Color extension mode buttons (Scale Diatonic vs Fixed Chord Root)
+    document.querySelectorAll('[data-color-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.colorExtensionMode = btn.dataset.colorMode;
+        syncOptionsUI();
+        drawStrumPad();
+      });
+    });
+
+    // Base octave buttons
+    document.querySelectorAll('[data-base-oct]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.baseOctave = Number(btn.dataset.baseOct);
+        syncOptionsUI();
+        drawStrumPad();
+      });
+    });
+
     // Octave count buttons
     document.querySelectorAll('[data-octaves]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2390,6 +2474,16 @@
         const isMatch = target.length === state.enabledFretIds.length &&
           target.every((id, i) => state.enabledFretIds[i] === id);
         btn.classList.toggle('active', isMatch);
+      });
+
+      // Color extension mode highlights
+      document.querySelectorAll('[data-color-mode]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.colorMode === state.colorExtensionMode);
+      });
+
+      // Base octave highlights
+      document.querySelectorAll('[data-base-oct]').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.baseOct) === state.baseOctave);
       });
 
       // Octave count highlights
