@@ -1,0 +1,2598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jazz Wheel & Fret Strum</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    body {
+      background: #0f1117;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    main {
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #left-pane {
+      width: 46%;
+      height: 100%;
+      position: relative;
+      border-right: 1px solid #262b3d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #right-pane {
+      width: 54%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Corner Floating Buttons */
+    .corner-btn {
+      position: fixed;
+      left: 10px;
+      z-index: 20;
+      background: rgba(30, 36, 51, 0.9);
+      border: 1px solid #334155;
+      color: #38bdf8;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .corner-btn:active {
+      background: #293247;
+    }
+
+    #fs-btn {
+      top: 10px;
+    }
+
+    #options-btn {
+      bottom: 10px;
+      color: #e2e8f0;
+    }
+
+    /* Rotate Overlay */
+    #rotate-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #0f1117;
+      z-index: 999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+
+    @media (orientation: portrait) and (max-width: 768px) {
+      #rotate-overlay {
+        display: flex;
+      }
+    }
+
+    /* =========================================================
+       MODAL OVERLAYS (Options Popup & Sine Shaper Modal)
+       ========================================================= */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 10, 17, 0.78);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      touch-action: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #161b26;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      width: min(640px, 95vw);
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      touch-action: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid #262f42;
+      background: #121722;
+      flex-shrink: 0;
+    }
+
+    .modal-header h2 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .icon-close {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .icon-close:active {
+      background: #334155;
+    }
+
+    /* Tabs inside Options Modal */
+    .tab-bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px 16px;
+      background: #121722;
+      border-bottom: 1px solid #262f42;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      background: #1e2636;
+      border: 1px solid #2d384d;
+      color: #94a3b8;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .tab-btn.active {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      touch-action: pan-y;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scrollbar-width: auto;
+      scrollbar-color: #475569 #111622;
+    }
+
+    .modal-body::-webkit-scrollbar {
+      width: 14px;
+    }
+
+    .modal-body::-webkit-scrollbar-track {
+      background: #111622;
+      border-left: 1px solid #252e42;
+    }
+
+    .modal-body::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 7px;
+      border: 3px solid #111622;
+    }
+
+    .modal-body::-webkit-scrollbar-thumb:hover,
+    .modal-body::-webkit-scrollbar-thumb:active {
+      background: #38bdf8;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    .opt-group {
+      background: #111622;
+      border: 1px solid #252e42;
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .opt-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .pill-btn {
+      background: #1c2436;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .pill-btn.active {
+      background: #0f2942;
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+    .pill-btn.accent {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    .col-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #1c2436;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .col-chip:not(.active) { opacity: 0.7; }
+
+    .col-chip.dragging { opacity: 0.25; }
+    .col-chip.insert-before { box-shadow: -5px 0 0 0 #38bdf8; }
+    .col-chip.insert-after  { box-shadow: 5px 0 0 0 #38bdf8; }
+
+    .drag-ghost {
+      position: fixed;
+      z-index: 100000;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.08);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+      opacity: 0.95 !important;
+    }
+
+    .zone-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin: 8px 0 5px;
+    }
+
+    .chip-zone {
+      min-height: 44px;
+      padding: 6px;
+      border: 1px dashed #334155;
+      border-radius: 10px;
+      align-items: center;
+    }
+
+    .chip-zone.drop-hot {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.07);
+    }
+
+    #col-available:empty::after {
+      content: 'All voicings are active';
+      font-size: 12px;
+      color: #64748b;
+      padding: 4px 6px;
+    }
+
+    .col-chip .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .col-chip.active {
+      background: #1e293b;
+      border-color: var(--chip-color, #38bdf8);
+      color: #ffffff;
+    }
+
+    .hint-text {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+
+    .info-block h3 {
+      font-size: 13px;
+      color: #38bdf8;
+      margin-bottom: 4px;
+    }
+
+    .info-block p, .info-block li {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .info-block ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* =========================================================
+       SINE SHAPER MODAL STYLES
+       ========================================================= */
+    .shaper-card {
+      width: min(740px, 96vw);
+    }
+
+    .shaper-stage {
+      position: relative;
+      background: #0f1420;
+      border: 1px solid #262f42;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .shaper-oct-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .shaper-oct-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .shaper-oct-controls output {
+      min-width: 68px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .shaper-keys {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 4px;
+    }
+
+    .s-key {
+      height: 68px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 6px;
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .s-key.sharp {
+      background: #1e293b;
+      color: #f8fafc;
+      border-color: #475569;
+      height: 54px;
+    }
+
+    .s-key.down {
+      background: #fbbf24;
+      color: #0f172a;
+      transform: translateY(1px);
+    }
+
+    #wave-canvas {
+      position: absolute;
+      inset: 6px;
+      width: calc(100% - 12px);
+      height: calc(100% - 12px);
+      background: rgba(15, 20, 32, 0.96);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    #wave-canvas.show {
+      opacity: 1;
+    }
+
+    .shaper-sliders {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 16px;
+    }
+
+    @media (max-width: 560px) {
+      .shaper-sliders {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .s-slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .s-slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    .s-slider-head output {
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .s-slider-row input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 30px;
+      background: transparent;
+      touch-action: pan-y;
+    }
+
+    .s-slider-row input[type=range]::-webkit-slider-runnable-track {
+      height: 6px;
+      background: #334155;
+      border-radius: 4px;
+    }
+
+    .s-slider-row input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px;
+      height: 22px;
+      margin-top: -8px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+    }
+
+    .s-slider-row input[type=range]::-moz-range-track {
+      height: 6px;
+      background: #334155;
+      border-radius: 4px;
+    }
+
+    .s-slider-row input[type=range]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="rotate-overlay">
+    <h2 style="margin-bottom: 8px; color: #38bdf8;">Rotate to Landscape</h2>
+    <p style="color: #94a3b8; font-size: 14px;">This dual-thumb instrument is designed for horizontal mobile play.</p>
+  </div>
+
+  <button id="fs-btn" class="corner-btn" type="button" aria-label="Toggle full screen">⛶ Full</button>
+  <button id="options-btn" class="corner-btn" type="button" aria-label="Open options">⚙ Options</button>
+
+  <main>
+    <div id="left-pane">
+      <canvas id="wheel-canvas"></canvas>
+    </div>
+    <div id="right-pane">
+      <canvas id="strum-canvas"></canvas>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       OPTIONS MODAL
+       ========================================================= -->
+  <div id="options-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Instrument Options">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Instrument Options</h2>
+        <button id="close-options" class="icon-close" type="button">Done</button>
+      </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="columns" type="button">Columns &amp; Range</button>
+        <button class="tab-btn" data-tab="tone" type="button">Tone</button>
+        <button class="tab-btn" data-tab="info" type="button">README &amp; License</button>
+      </div>
+      <div class="modal-body">
+
+        <!-- TAB 1: COLUMNS & RANGE -->
+        <div id="tab-columns" class="tab-pane active">
+          <div class="opt-group">
+            <div class="opt-group-title">Quick Column Layouts</div>
+            <div class="pill-row">
+              <button class="pill-btn" data-layout="standard" type="button">Standard (Tri/7/9/Dim)</button>
+              <button class="pill-btn" data-layout="withchord" type="button">Strum + 7th Chord</button>
+              <button class="pill-btn" data-layout="core" type="button">Core (4 cols)</button>
+              <button class="pill-btn" data-layout="jazz" type="button">Jazz Extensions (5 cols)</button>
+              <button class="pill-btn" data-layout="full" type="button">Full Palette (7 cols)</button>
+            </div>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Visible Voicing Columns</div>
+            <div class="zone-label">Active &mdash; left to right on the strum pad</div>
+            <div id="col-active" class="pill-row chip-zone"></div>
+            <div class="zone-label">Available</div>
+            <div id="col-available" class="pill-row chip-zone"></div>
+            <p class="hint-text">Tap a voicing to switch it on or off. Drag to reorder the active row, or drag between rows to enable / disable. At least one column stays active. Fewer columns give wider strum targets.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Octaves Per Column (capped on top octave root)</div>
+            <div class="pill-row" id="octave-count-row">
+              <button class="pill-btn" data-octaves="1" type="button">1 Octave</button>
+              <button class="pill-btn" data-octaves="2" type="button">2 Octaves</button>
+              <button class="pill-btn" data-octaves="3" type="button">3 Octaves</button>
+              <button class="pill-btn" data-octaves="4" type="button">4 Octaves</button>
+            </div>
+            <p class="hint-text">Every column starts on its lowest note and finishes right on the upper octave root.</p>
+          </div>
+        </div>
+
+        <!-- TAB 2: TONE -->
+        <div id="tab-tone" class="tab-pane">
+          <div class="opt-group">
+            <div class="opt-group-title">Tone Presets</div>
+            <div class="pill-row" id="tone-preset-row">
+              <button class="pill-btn" data-tone="harp" type="button">Warm Harp (Default)</button>
+              <button class="pill-btn" data-tone="sine" type="button">Pure Sine</button>
+              <button class="pill-btn" data-tone="flute" type="button">Flute</button>
+              <button class="pill-btn" data-tone="piano" type="button">Piano</button>
+              <button class="pill-btn" data-tone="bell" type="button">Glass Bell</button>
+              <button class="pill-btn" data-tone="custom" id="custom-tone-pill" type="button">Custom Tone</button>
+            </div>
+            <p id="active-tone-summary" class="hint-text"></p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Sine Shaper Studio</div>
+            <p class="hint-text">Shape attack, decay, harmonics, and overtone shimmer with a live wave preview and 12-note test keyboard.</p>
+            <div class="pill-row">
+              <button id="open-shaper-btn" class="pill-btn accent" type="button">🎛 Open Sine Shaper</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: README & LICENSE -->
+        <div id="tab-info" class="tab-pane">
+          <div class="opt-group info-block">
+            <h3>How to Play (README)</h3>
+            <ul>
+              <li><strong>Left Wheel (Chords):</strong> Tap or slide across the outer ring for diatonic chords (I–vii°), or the inner ring for parallel major/minor swaps.</li>
+              <li><strong>Hold Any Chord (Pivot Modulate):</strong> Press and hold a chord slice for 0.4s to open the Pivot Wheel—slide onto any matching key and release to modulate, or release in place on <em>CANCEL</em>.</li>
+              <li><strong>Center Hub (Key &amp; Scale):</strong> Touch the center hub and drag outward across Major, Natural Minor, Harmonic Minor, or Melodic Minor around the Circle of Fifths.</li>
+              <li><strong>Right Fretboard (Strum):</strong> Every column shows its notes as letter + scale degree (relative to the key). Slide vertically to strum across octaves, or horizontally to switch voicings (Triad, 7th, 9th, 13th, Dim7, Aug, Sus4, Shell, 6th, Add9, Rootless, or Scale). Reorder or toggle columns in Options.</li>
+              <li><strong>Chord Columns:</strong> Add a &ldquo;Chord&rdquo; column in Options. Press and hold a row to sustain the chord &mdash; each row is an inversion (Root, 1st, 2nd, 3rd). Slide up or down to change inversion. Press a second chord while holding the first, then lift the first: the sound glides to the second. Change chords on the wheel while holding and the notes glide to the new chord. A free finger can still pluck the strum columns. Chord tone follows the Sine Shaper (attack, harmonics, shimmer; decay sets the release).</li>
+            </ul>
+          </div>
+
+          <div class="opt-group info-block">
+            <h3>Credits</h3>
+            <p>Concept, instrument design, and playtesting by <strong>Jeff Box (Ocybin)</strong>.</p>
+            <p style="margin-top:4px; color:#94a3b8;">Built in collaboration with <strong>Claude</strong> and <strong>Gemini</strong>.</p>
+          </div>
+
+          <div class="opt-group info-block">
+            <h3>License</h3>
+            <p>MIT License &copy; 2026 Jeff Box (Ocybin) — Free to host, play, modify, and share as a single self-contained HTML file (including on GitHub Pages).</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SINE SHAPER MODAL (Integrated Single-File Studio)
+       ========================================================= -->
+  <div id="shaper-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Sine Shaper">
+    <div class="modal-card shaper-card">
+      <div class="modal-header">
+        <h2>Sine Shaper</h2>
+        <div style="display:flex; gap:8px;">
+          <button id="apply-shaper-btn" class="pill-btn accent" style="padding:5px 12px;" type="button">Use Tone &amp; Back</button>
+          <button id="close-shaper-btn" class="icon-close" type="button">Close</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <div class="shaper-stage">
+          <div class="shaper-oct-row">
+            <div class="shaper-oct-controls">
+              <button id="shaper-oct-down" class="pill-btn" style="padding:4px 10px;" type="button">&minus;</button>
+              <output id="shaper-oct-label">Octave 4</output>
+              <button id="shaper-oct-up" class="pill-btn" style="padding:4px 10px;" type="button">+</button>
+            </div>
+            <span class="hint-text" style="font-size:11px;">Tap keys to test &bull; Drag sliders to inspect wave</span>
+          </div>
+          <div id="shaper-keys" class="shaper-keys"></div>
+          <canvas id="wave-canvas" aria-hidden="true"></canvas>
+        </div>
+
+        <div class="opt-group">
+          <div class="shaper-sliders">
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-attack">Attack</label>
+                <output id="s-attack-val"></output>
+              </div>
+              <input type="range" id="s-attack" min="0.005" max="1" step="0.005" value="0.015">
+            </div>
+
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-decay">Decay</label>
+                <output id="s-decay-val"></output>
+              </div>
+              <input type="range" id="s-decay" min="0.1" max="4" step="0.05" value="1.6">
+            </div>
+
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-harmonics">Harmonics</label>
+                <output id="s-harmonics-val"></output>
+              </div>
+              <input type="range" id="s-harmonics" min="1" max="12" step="1" value="3">
+            </div>
+
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-shimmer">Overtone / Shimmer</label>
+                <output id="s-shimmer-val"></output>
+              </div>
+              <input type="range" id="s-shimmer" min="0" max="100" step="1" value="8">
+            </div>
+          </div>
+
+          <div class="pill-row" style="margin-top:4px;">
+            <button class="pill-btn" data-shaper-preset="harp" type="button">Warm Harp</button>
+            <button class="pill-btn" data-shaper-preset="sine" type="button">Sine</button>
+            <button class="pill-btn" data-shaper-preset="flute" type="button">Flute</button>
+            <button class="pill-btn" data-shaper-preset="piano" type="button">Piano</button>
+            <button class="pill-btn" data-shaper-preset="bell" type="button">Bell</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. MUSIC THEORY & COLUMN DEFINITIONS
+    // =========================================================
+    const NOTES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const SHAPER_NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const CIRCLE_OF_FIFTHS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5];
+
+    const SCALES = {
+      major: {
+        name: 'Major',
+        intervals: [0, 2, 4, 5, 7, 9, 11],
+        numerals: ['I', 'ii', 'iii', 'IV', 'V', 'vi', 'vii°'],
+        qualities: ['maj7', 'm7', 'm7', 'maj7', '7', 'm7', 'm7b5'],
+        chordIntervals: [
+          [0,4,7,11],
+          [0,3,7,10],
+          [0,3,7,10],
+          [0,4,7,11],
+          [0,4,7,10],
+          [0,3,7,10],
+          [0,3,6,10]
+        ]
+      },
+      minor: {
+        name: 'Natural Minor',
+        intervals: [0, 2, 3, 5, 7, 8, 10],
+        numerals: ['i', 'ii°', 'III', 'iv', 'v', 'VI', 'VII'],
+        qualities: ['m7', 'm7b5', 'maj7', 'm7', 'm7', 'maj7', '7'],
+        chordIntervals: [
+          [0,3,7,10],
+          [0,3,6,10],
+          [0,4,7,11],
+          [0,3,7,10],
+          [0,3,7,10],
+          [0,4,7,11],
+          [0,4,7,10]
+        ]
+      },
+      harmonic: {
+        name: 'Harmonic Minor',
+        intervals: [0, 2, 3, 5, 7, 8, 11],
+        numerals: ['i', 'ii°', 'III+', 'iv', 'V', 'VI', 'vii°'],
+        qualities: ['m(maj7)', 'm7b5', 'maj7#5', 'm7', '7', 'maj7', 'dim7'],
+        chordIntervals: [
+          [0,3,7,11],
+          [0,3,6,10],
+          [0,4,8,11],
+          [0,3,7,10],
+          [0,4,7,10],
+          [0,4,7,11],
+          [0,3,6,9]
+        ]
+      },
+      melodic: {
+        name: 'Melodic Minor',
+        intervals: [0, 2, 3, 5, 7, 9, 11],
+        numerals: ['i', 'ii', 'III+', 'IV', 'V', 'vi°', 'vii°'],
+        qualities: ['m(maj7)', 'm7', 'maj7#5', '7', '7', 'm7b5', 'm7b5'],
+        chordIntervals: [
+          [0,3,7,11],
+          [0,3,7,10],
+          [0,4,8,11],
+          [0,4,7,10],
+          [0,4,7,10],
+          [0,3,6,10],
+          [0,3,6,10]
+        ]
+      }
+    };
+
+    // Full catalog of available columns (13th sits right after 9th; Scale is optional)
+    const ALL_FRETS = [
+      { id: 'triad', label: 'Triad', color: '#a78bfa' },
+      { id: 'base',  label: '7th',   color: '#38bdf8' },
+      { id: 'ext9',  label: '9th',   color: '#34d399' },
+      { id: 'ext13', label: '13th',  color: '#2dd4bf' },
+      { id: 'dim7',  label: 'Dim7',  color: '#f472b6' },
+      { id: 'aug',   label: 'Aug',   color: '#fbbf24' },
+      { id: 'sus4',  label: 'Sus4',  color: '#fb923c' },
+      { id: 'shell', label: 'Shell', color: '#f87171' },   // R-3-7 guitar/piano shell voicing
+      { id: 'six',   label: '6th',   color: '#a3e635' },   // triad + 6th
+      { id: 'add9',  label: 'Add9',  color: '#22d3ee' },   // triad + 9th, no 7th
+      { id: 'root',  label: 'Rootless', color: '#e879f9' }, // 3-5-7-9 (Evans-style A voicing)
+      { id: 'scale', label: 'Scale', color: '#818cf8' },
+      // Chord columns: hold a finger to sustain the chord; each row is an inversion
+      { id: 'cTriad', label: 'Triad', color: '#a78bfa', chord: true },
+      { id: 'c7',     label: '7th',   color: '#38bdf8', chord: true },
+      { id: 'c9',     label: '9th',   color: '#34d399', chord: true },  // R-3-7-9 (5th left out -> 4 rows)
+      { id: 'c13',    label: '13th',  color: '#2dd4bf', chord: true }   // R-3-7-13
+    ];
+
+    const LAYOUT_PRESETS = {
+      standard: ['triad', 'base', 'ext9', 'dim7'],
+      withchord: ['triad', 'base', 'ext9', 'c7'],
+      core: ['triad', 'base', 'ext9', 'sus4'],
+      jazz: ['triad', 'base', 'ext9', 'ext13', 'sus4'],
+      full: ['triad', 'base', 'ext9', 'ext13', 'dim7', 'aug', 'sus4']
+    };
+
+    const TONE_PRESETS = {
+      harp:  { name: 'Warm Harp', attack: 0.015, decay: 1.6, harmonics: 3, shimmer: 8  },
+      sine:  { name: 'Pure Sine', attack: 0.01,  decay: 1.0, harmonics: 1, shimmer: 0  },
+      flute: { name: 'Flute',     attack: 0.08,  decay: 1.2, harmonics: 3, shimmer: 5  },
+      piano: { name: 'Piano',     attack: 0.005, decay: 1.8, harmonics: 8, shimmer: 10 },
+      bell:  { name: 'Glass Bell',attack: 0.005, decay: 3.5, harmonics: 2, shimmer: 80 }
+    };
+
+    let state = {
+      rootIndex: 0,
+      scaleKey: 'major',
+      selectedDegree: 0,
+      enabledFretIds: [...LAYOUT_PRESETS.standard], // ordered list = left-to-right column order on the strum pad
+      activeFret: 0,                            // index into getVisibleFrets()
+      octavesPerColumn: 3,                      // 1 to 4 octaves (+ top octave root cap)
+      toneKey: 'harp',
+      tone: { ...TONE_PRESETS.harp },
+      pickerMode: null,
+      hoverRootIndex: 0,
+      hoverScaleKey: null,
+      hoverPivotIdx: -1,
+      lastStrumString: -1,
+      activeStrings: new Map(),
+      strumPointerId: null,
+      wheelPointerId: null,
+      onParallel: false,
+      pivot: null,
+      holdTimer: null,
+      holdOrigin: null,
+      activeCell: null
+    };
+
+    function getVisibleFrets() {
+      // Order follows state.enabledFretIds (user-arrangeable), not the catalog order
+      const list = state.enabledFretIds
+        .map(id => ALL_FRETS.find(f => f.id === id))
+        .filter(Boolean);
+      return list.length > 0 ? list : [ALL_FRETS[0]];
+    }
+
+    // The strum pad's note pills always live in a strum column, never a chord column
+    function resolveActiveStrumIndex(frets) {
+      const cur = frets[state.activeFret];
+      if (cur && !cur.chord) return state.activeFret;
+      return frets.findIndex(f => !f.chord);
+    }
+
+    function triadSuffix(iv) {
+      const t = iv[1], f = iv[2];
+      if (t === 4 && f === 7) return '';
+      if (t === 3 && f === 7) return 'm';
+      if (t === 3 && f === 6) return '°';
+      if (t === 4 && f === 8) return '+';
+      return '?';
+    }
+
+    function getParallelOf(c) {
+      const t = c.triad[1], f = c.triad[2];
+      const toMajor = (t === 3 && f === 7) || (t === 3 && f === 6);
+      const q = toMajor ? 'maj7' : 'm7';
+      const parNumeral = toMajor
+        ? c.numeral.replace('°', '').toUpperCase()
+        : c.numeral.replace('+', '').toLowerCase();
+      return {
+        degree: c.degree,
+        numeral: parNumeral,
+        root: c.root,
+        rootName: c.rootName,
+        quality: q,
+        fullName: NOTES[c.root] + q,
+        intervals: toMajor ? [0, 4, 7, 11] : [0, 3, 7, 10],
+        triad: toMajor ? [0, 4, 7] : [0, 3, 7],
+        triadName: NOTES[c.root] + (toMajor ? '' : 'm')
+      };
+    }
+
+    function getActiveChord() {
+      const base = getDiatonicChords()[state.selectedDegree];
+      return state.onParallel ? getParallelOf(base) : base;
+    }
+
+    function getDiatonicChords() {
+      const scale = SCALES[state.scaleKey];
+      return scale.intervals.map((interval, idx) => {
+        const chordRoot = (state.rootIndex + interval) % 12;
+        return {
+          degree: idx,
+          numeral: scale.numerals[idx],
+          root: chordRoot,
+          rootName: NOTES[chordRoot],
+          quality: scale.qualities[idx],
+          fullName: `${NOTES[chordRoot]}${scale.qualities[idx]}`,
+          intervals: scale.chordIntervals[idx],
+          triad: scale.chordIntervals[idx].slice(0, 3),
+          triadName: NOTES[chordRoot] + triadSuffix(scale.chordIntervals[idx])
+        };
+      });
+    }
+
+    // Builds N octaves PLUS the exact upper octave root on top so sweeps land on the sweet high root
+    function getActiveArpeggioNotes() {
+      const visibleFrets = getVisibleFrets();
+      const safeIdx = resolveActiveStrumIndex(visibleFrets);
+      if (safeIdx < 0) return { notes: [], patternLen: 1 }; // only chord columns enabled
+      return getArpeggioNotes(visibleFrets[safeIdx].id);
+    }
+
+    // Notes for any strum column, so every column can show its own strings
+    function getArpeggioNotes(fretType) {
+      const current = getActiveChord();
+
+      let baseMidi = 48 + current.root; // C3 range
+      let pattern = [];
+
+      if (fretType === 'scale') {
+        baseMidi = 48 + state.rootIndex;
+        pattern = SCALES[state.scaleKey].intervals;
+      } else if (fretType === 'triad') {
+        pattern = current.intervals.slice(0, 3);
+      } else if (fretType === 'base') {
+        pattern = current.intervals;
+      } else if (fretType === 'ext9') {
+        pattern = [...current.intervals, 14];
+      } else if (fretType === 'ext13') {
+        // 13th voicing: chord tones + 9th (14) + 13th (21 -> 9 semitones above octave)
+        pattern = [...current.intervals, 14, 21];
+      } else if (fretType === 'dim7') {
+        // Follows chord quality:
+        //  - minor-third chords (m7, m(maj7), m7b5, dim7): true dim7 on the chord root (m6b5 colour)
+        //  - major-third chords (maj7, 7, maj7#5): dim7 a half step above the root,
+        //    i.e. the rootless 7b9 sound over dominants / a passing dim over major
+        pattern = (current.intervals[1] === 3) ? [0, 3, 6, 9] : [1, 4, 7, 10];
+      } else if (fretType === 'aug') {
+        pattern = [0, 4, 8];
+      } else if (fretType === 'sus4') {
+        pattern = [0, 5, 7, 10];
+      } else if (fretType === 'shell') {
+        pattern = [0, current.intervals[1], current.intervals[3]];
+      } else if (fretType === 'six') {
+        pattern = [...current.intervals.slice(0, 3), 9];
+      } else if (fretType === 'add9') {
+        pattern = [...current.intervals.slice(0, 3), 14];
+      } else if (fretType === 'root') {
+        pattern = [current.intervals[1], current.intervals[2], current.intervals[3], 14];
+      }
+
+      const octaves = state.octavesPerColumn;
+      const totalSteps = pattern.length * octaves;
+      const strings = [];
+      for (let i = 0; i < totalSteps; i++) {
+        const octaveShift = Math.floor(i / pattern.length) * 12;
+        const interval = pattern[i % pattern.length];
+        strings.push(baseMidi + interval + octaveShift);
+      }
+      // Cap the column on the exact octave of its lowest note
+      strings.push(baseMidi + pattern[0] + octaves * 12);
+
+      return { notes: strings, patternLen: pattern.length };
+    }
+
+    function midiToFreq(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function midiToName(midi) {
+      return NOTES[midi % 12] + (Math.floor(midi / 12) - 1);
+    }
+
+    // =========================================================
+    // 2. UNIFIED ADDITIVE SINE SHAPER AUDIO ENGINE
+    // =========================================================
+    let audioCtx = null;
+    let masterGain = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.32;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function buildPartialsFromTone(toneObj) {
+      const harmonics = Math.max(1, Math.round(Number(toneObj.harmonics)));
+      const shimmer = Math.max(0, Math.min(1, Number(toneObj.shimmer) / 100));
+      const partials = [];
+
+      for (let n = 1; n <= harmonics; n++) {
+        partials.push([n, 1 / n]);
+      }
+
+      [2.76, 5.40, 8.93].forEach((ratio, i) => {
+        if (shimmer > 0) partials.push([ratio, shimmer * 0.6 / (i + 1)]);
+      });
+
+      if (shimmer > 0) {
+        partials.push([1.004, shimmer * 0.5]);
+      }
+
+      return partials;
+    }
+
+    function playFrequencyWithTone(freq, toneObj, velocity = 0.85) {
+      const ctx = ensureAudio();
+      const now = ctx.currentTime;
+
+      const attack = Math.max(0.005, Number(toneObj.attack));
+      const decay = Math.max(0.1, Number(toneObj.decay));
+      const partials = buildPartialsFromTone(toneObj);
+      const total = partials.reduce((sum, p) => sum + p[1], 0) || 1;
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(velocity, now + attack);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + attack + decay);
+      env.connect(masterGain);
+
+      const stopTime = now + attack + decay + 0.05;
+
+      partials.forEach(([mult, level]) => {
+        const f = freq * mult;
+        if (f > 18000) return;
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = f;
+
+        const g = ctx.createGain();
+        g.gain.value = level / total;
+        osc.connect(g);
+        g.connect(env);
+
+        osc.start(now);
+        osc.stop(stopTime);
+      });
+    }
+
+    function pluckNote(midi, velocity = 0.8) {
+      playFrequencyWithTone(midiToFreq(midi), state.tone, velocity);
+    }
+
+    // =========================================================
+    // 3. LEFT WHEEL CANVAS
+    // =========================================================
+    const wheelCanvas = document.getElementById('wheel-canvas');
+    const wCtx = wheelCanvas.getContext('2d');
+
+    const SCALE_THEME = {
+      major:    { label: 'MAJOR',     short: 'Maj',  base: '#5c4308', active: '#eab308', border: '#fde047', text: '#fef08a' },
+      minor:    { label: 'NAT MINOR', short: 'Min',  base: '#0b4628', active: '#16a34a', border: '#4ade80', text: '#bbf7d0' },
+      harmonic: { label: 'HARMONIC',  short: 'Harm', base: '#5c1118', active: '#dc2626', border: '#f87171', text: '#fecaca' },
+      melodic:  { label: 'MELODIC',   short: 'Mel',  base: '#3b1566', active: '#9333ea', border: '#c084fc', text: '#e9d5ff' }
+    };
+
+    const RING_ORDER = [
+      { key: 'major',    ...SCALE_THEME.major },
+      { key: 'minor',    ...SCALE_THEME.minor },
+      { key: 'harmonic', ...SCALE_THEME.harmonic },
+      { key: 'melodic',  ...SCALE_THEME.melodic }
+    ];
+
+    const HOLD_MS = 400;
+    const HOLD_SLOP_PX = 14;
+
+    function getWheelMetrics() {
+      const rect = wheelCanvas.getBoundingClientRect();
+      const cx = rect.width / 2;
+      const cy = rect.height / 2;
+      const maxR = Math.min(cx, cy) - 8;
+      const hubR = maxR * 0.19;
+      const chordSpan = maxR - hubR;
+      const parOuterR = hubR + chordSpan * 0.46;
+      const ringW = (maxR - hubR) / RING_ORDER.length;
+      return { width: rect.width, height: rect.height, cx, cy, maxR, hubR, parOuterR, ringW };
+    }
+
+    function findDegree(sk, r, pv) {
+      const sc = SCALES[sk];
+      for (let i = 0; i < 7; i++) {
+        const tri = sc.chordIntervals[i].slice(0, 3);
+        if ((r + sc.intervals[i]) % 12 === pv.root && tri.every((v, j) => v === pv.triad[j])) return i;
+      }
+      return -1;
+    }
+
+    function buildPivotSlices(pv) {
+      const slices = [{
+        isCancel: true,
+        label: pv.name,
+        subLabel: 'CANCEL'
+      }];
+      for (const ring of RING_ORDER) {
+        for (const rootVal of CIRCLE_OF_FIFTHS) {
+          const deg = findDegree(ring.key, rootVal, pv);
+          if (deg >= 0) {
+            slices.push({
+              isCancel: false,
+              scaleKey: ring.key,
+              rootIndex: rootVal,
+              degree: deg,
+              numeral: SCALES[ring.key].numerals[deg]
+            });
+          }
+        }
+      }
+      return slices;
+    }
+
+    function normalizeAngle(a) {
+      const twoPi = Math.PI * 2;
+      let r = a % twoPi;
+      if (r < 0) r += twoPi;
+      return r;
+    }
+
+    function getPivotBaseOffset(count) {
+      const sliceAngle = (Math.PI * 2) / count;
+      const thumbA = (state.pivot && typeof state.pivot.thumbAngle === 'number')
+        ? state.pivot.thumbAngle
+        : -Math.PI / 2;
+      return thumbA - sliceAngle / 2;
+    }
+
+    function pivotSliceIndexAt(x, y, m, count) {
+      const sliceAngle = (Math.PI * 2) / count;
+      const baseOffset = getPivotBaseOffset(count);
+      const rawAngle = Math.atan2(y - m.cy, x - m.cx);
+      const rel = normalizeAngle(rawAngle - baseOffset);
+      return Math.floor(rel / sliceAngle) % count;
+    }
+
+    function drawWheel() {
+      const m = getWheelMetrics();
+      wCtx.clearRect(0, 0, m.width, m.height);
+      if (state.pickerMode === 'pivot') drawPivotWheel(m);
+      else if (state.pickerMode === 'key') drawKeyPicker(m);
+      else drawChordWheel(m);
+    }
+
+    function drawHub(m, borderColor, line1, line2, line1Font, line2Color = '#38bdf8') {
+      wCtx.beginPath();
+      wCtx.arc(m.cx, m.cy, m.hubR, 0, Math.PI * 2);
+      wCtx.fillStyle = '#0f172a';
+      wCtx.fill();
+      wCtx.lineWidth = 2.5;
+      wCtx.strokeStyle = borderColor;
+      wCtx.stroke();
+      wCtx.textAlign = 'center';
+      wCtx.textBaseline = 'middle';
+      wCtx.fillStyle = '#f8fafc';
+      wCtx.font = line1Font;
+      wCtx.fillText(line1, m.cx, m.cy - 6);
+      wCtx.fillStyle = line2Color;
+      wCtx.font = '600 8px sans-serif';
+      wCtx.fillText(line2, m.cx, m.cy + 8);
+    }
+
+    function drawAnnularSlice(m, innerR, outerR, a0, a1, fill, stroke, lineWidth = 2) {
+      wCtx.beginPath();
+      wCtx.arc(m.cx, m.cy, outerR, a0, a1);
+      wCtx.arc(m.cx, m.cy, innerR, a1, a0, true);
+      wCtx.closePath();
+      wCtx.fillStyle = fill;
+      wCtx.fill();
+      wCtx.lineWidth = lineWidth;
+      wCtx.strokeStyle = stroke;
+      wCtx.stroke();
+    }
+
+    function drawChordWheel(m) {
+      const chords = getDiatonicChords();
+      const sliceAngle = (Math.PI * 2) / 7;
+      const startOffset = -Math.PI / 2 - sliceAngle / 2;
+
+      for (let deg = 0; deg < 7; deg++) {
+        const chord = chords[deg];
+        const par = getParallelOf(chord);
+        const a0 = startOffset + deg * sliceAngle;
+        const a1 = a0 + sliceAngle;
+        const midA = (a0 + a1) / 2;
+
+        const isDiatonicSelected = !state.onParallel && deg === state.selectedDegree;
+        const isParallelSelected = state.onParallel && deg === state.selectedDegree;
+        const isDegreePartner = deg === state.selectedDegree;
+
+        const outerFill = isDiatonicSelected ? '#1d4ed8' : '#181c28';
+        const outerStroke = isDiatonicSelected
+          ? '#60a5fa'
+          : (isDegreePartner ? '#3b82f6' : '#2a3145');
+        drawAnnularSlice(m, m.parOuterR, m.maxR, a0, a1, outerFill, outerStroke, 2);
+
+        const outerR = (m.parOuterR + m.maxR) / 2;
+        const ox = m.cx + Math.cos(midA) * outerR;
+        const oy = m.cy + Math.sin(midA) * outerR;
+        wCtx.textAlign = 'center';
+        wCtx.textBaseline = 'middle';
+        wCtx.fillStyle = isDiatonicSelected ? '#c7d2fe' : '#64748b';
+        wCtx.font = '600 10px sans-serif';
+        wCtx.fillText(chord.numeral, ox, oy - 10);
+        wCtx.fillStyle = isDiatonicSelected ? '#ffffff' : '#e2e8f0';
+        wCtx.font = '700 15px sans-serif';
+        wCtx.fillText(chord.triadName, ox, oy + 7);
+
+        const innerFill = isParallelSelected ? '#6d28d9' : '#1b142b';
+        const innerStroke = isParallelSelected
+          ? '#c4b5fd'
+          : (isDegreePartner ? '#7c3aed' : '#352854');
+        drawAnnularSlice(m, m.hubR, m.parOuterR, a0, a1, innerFill, innerStroke, 1.75);
+
+        const innerMidR = (m.hubR + m.parOuterR) / 2;
+        const ix = m.cx + Math.cos(midA) * innerMidR;
+        const iy = m.cy + Math.sin(midA) * innerMidR;
+        wCtx.fillStyle = isParallelSelected ? '#ede9fe' : '#8b7bb5';
+        wCtx.font = '600 8px sans-serif';
+        wCtx.fillText(par.numeral, ix, iy - 7);
+        wCtx.fillStyle = isParallelSelected ? '#ffffff' : '#cbd5e1';
+        wCtx.font = '700 12px sans-serif';
+        wCtx.fillText(par.triadName, ix, iy + 6);
+      }
+
+      wCtx.beginPath();
+      wCtx.arc(m.cx, m.cy, m.parOuterR, 0, Math.PI * 2);
+      wCtx.lineWidth = 2;
+      wCtx.strokeStyle = '#334155';
+      wCtx.stroke();
+
+      const curTheme = SCALE_THEME[state.scaleKey];
+      drawHub(m, curTheme.border, NOTES[state.rootIndex], curTheme.short.toUpperCase(), '700 13px sans-serif', curTheme.text);
+    }
+
+    function drawPivotWheel(m) {
+      const slices = state.pivot ? state.pivot.slices : [];
+      const count = slices.length;
+      if (count === 0) return;
+
+      const sliceAngle = (Math.PI * 2) / count;
+      const startOffset = getPivotBaseOffset(count);
+
+      for (let i = 0; i < count; i++) {
+        const sl = slices[i];
+        const hovered = i === state.hoverPivotIdx;
+        const a0 = startOffset + i * sliceAngle;
+        const a1 = a0 + sliceAngle;
+        const midA = (a0 + a1) / 2;
+        const labelR = m.hubR + (m.maxR - m.hubR) * 0.56;
+        const lx = m.cx + Math.cos(midA) * labelR;
+        const ly = m.cy + Math.sin(midA) * labelR;
+
+        wCtx.textAlign = 'center';
+        wCtx.textBaseline = 'middle';
+
+        if (sl.isCancel) {
+          drawAnnularSlice(
+            m,
+            m.hubR,
+            m.maxR,
+            a0,
+            a1,
+            hovered ? '#475569' : '#1e293b',
+            hovered ? '#ffffff' : '#94a3b8',
+            hovered ? 3 : 2
+          );
+          wCtx.fillStyle = hovered ? '#ffffff' : '#cbd5e1';
+          wCtx.font = '700 9px sans-serif';
+          wCtx.fillText('CANCEL', lx, ly - 11);
+          wCtx.fillStyle = hovered ? '#ffffff' : '#f8fafc';
+          wCtx.font = '800 13px sans-serif';
+          wCtx.fillText(sl.label, lx, ly + 4);
+          wCtx.fillStyle = hovered ? '#e2e8f0' : '#94a3b8';
+          wCtx.font = '600 8px sans-serif';
+          wCtx.fillText('LET GO', lx, ly + 17);
+        } else {
+          const theme = SCALE_THEME[sl.scaleKey];
+          const isCurrentKey = sl.scaleKey === state.scaleKey && sl.rootIndex === state.rootIndex;
+          drawAnnularSlice(
+            m,
+            m.hubR,
+            m.maxR,
+            a0,
+            a1,
+            hovered ? theme.active : theme.base,
+            hovered ? '#ffffff' : theme.border,
+            hovered ? 3 : 1.75
+          );
+
+          wCtx.fillStyle = hovered ? '#0f172a' : theme.text;
+          wCtx.font = '700 10px sans-serif';
+          wCtx.fillText(theme.short.toUpperCase(), lx, ly - 15);
+
+          wCtx.fillStyle = hovered ? '#0f172a' : '#ffffff';
+          wCtx.font = hovered ? '800 17px sans-serif' : '700 15px sans-serif';
+          wCtx.fillText(NOTES[sl.rootIndex], lx, ly + 2);
+
+          wCtx.fillStyle = hovered ? '#0f172a' : 'rgba(255,255,255,0.75)';
+          wCtx.font = '600 9.5px sans-serif';
+          wCtx.fillText(`as ${sl.numeral}${isCurrentKey ? ' •' : ''}`, lx, ly + 17);
+        }
+      }
+
+      const hoveredSlice = state.hoverPivotIdx >= 0 ? slices[state.hoverPivotIdx] : null;
+      if (hoveredSlice && hoveredSlice.isCancel) {
+        drawHub(m, '#94a3b8', 'KEEP', state.pivot.name, '700 11px sans-serif', '#cbd5e1');
+      } else if (hoveredSlice) {
+        const theme = SCALE_THEME[hoveredSlice.scaleKey];
+        drawHub(
+          m,
+          theme.border,
+          `${NOTES[hoveredSlice.rootIndex]} ${theme.short}`,
+          `as ${hoveredSlice.numeral}`,
+          '700 11px sans-serif',
+          theme.text
+        );
+      } else {
+        drawHub(m, '#a78bfa', state.pivot.name, `${count - 1} KEYS`, '700 12px sans-serif', '#c4b5fd');
+      }
+    }
+
+    function drawKeyPicker(m) {
+      const sliceAngle = (Math.PI * 2) / 12;
+      const startOffset = -Math.PI / 2 - sliceAngle / 2;
+
+      for (let r = RING_ORDER.length - 1; r >= 0; r--) {
+        const ring = RING_ORDER[r];
+        const inner = m.hubR + r * m.ringW;
+        const outer = inner + m.ringW;
+        for (let s = 0; s < 12; s++) {
+          const rootVal = CIRCLE_OF_FIFTHS[s];
+          const hovered = state.hoverScaleKey === ring.key && state.hoverRootIndex === rootVal;
+          const a0 = startOffset + s * sliceAngle;
+          const a1 = a0 + sliceAngle;
+          wCtx.beginPath();
+          wCtx.arc(m.cx, m.cy, outer, a0, a1);
+          wCtx.arc(m.cx, m.cy, inner, a1, a0, true);
+          wCtx.closePath();
+          wCtx.fillStyle = hovered ? ring.active : ring.base;
+          wCtx.fill();
+          wCtx.lineWidth = 1.5;
+          wCtx.strokeStyle = hovered ? '#ffffff' : 'rgba(255,255,255,0.16)';
+          wCtx.stroke();
+          const midA = (a0 + a1) / 2;
+          const midR = (inner + outer) / 2;
+          wCtx.fillStyle = hovered ? '#0f172a' : 'rgba(255,255,255,0.85)';
+          wCtx.font = hovered ? '800 12px sans-serif' : '600 10px sans-serif';
+          wCtx.textAlign = 'center';
+          wCtx.textBaseline = 'middle';
+          wCtx.fillText(NOTES[rootVal], m.cx + Math.cos(midA) * midR, m.cy + Math.sin(midA) * midR);
+        }
+        wCtx.beginPath();
+        wCtx.arc(m.cx, m.cy, outer, 0, Math.PI * 2);
+        wCtx.lineWidth = 2;
+        wCtx.strokeStyle = ring.border;
+        wCtx.stroke();
+      }
+
+      if (state.hoverScaleKey) {
+        const ring = SCALE_THEME[state.hoverScaleKey];
+        drawHub(m, ring.border, NOTES[state.hoverRootIndex], ring.label, '700 12px sans-serif', ring.text);
+      } else {
+        drawHub(m, '#94a3b8', 'DRAG', 'OUT', '700 11px sans-serif');
+      }
+    }
+
+    function wheelXY(e) {
+      const rect = wheelCanvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    function sliceIndexAt(x, y, m, count) {
+      const sliceAngle = (Math.PI * 2) / count;
+      let angle = Math.atan2(y - m.cy, x - m.cx) + Math.PI / 2 + sliceAngle / 2;
+      if (angle < 0) angle += Math.PI * 2;
+      return Math.floor((angle / (Math.PI * 2)) * count) % count;
+    }
+
+    function clearHold() {
+      clearTimeout(state.holdTimer);
+      state.holdTimer = null;
+    }
+
+    function restartHold(x, y) {
+      clearHold();
+      state.holdOrigin = { x, y };
+      state.holdTimer = setTimeout(beginPivot, HOLD_MS);
+    }
+
+    function beginPivot() {
+      state.holdTimer = null;
+      if (state.pickerMode) return;
+      const m = getWheelMetrics();
+      const origin = state.holdOrigin || { x: m.cx, y: m.cy - m.parOuterR };
+      const dx = origin.x - m.cx;
+      const dy = origin.y - m.cy;
+      const thumbAngle = Math.hypot(dx, dy) > 1 ? Math.atan2(dy, dx) : -Math.PI / 2;
+
+      const chord = getActiveChord();
+      const pv = {
+        root: chord.root,
+        triad: chord.triad,
+        name: chord.triadName,
+        returnDegree: state.selectedDegree,
+        returnParallel: state.onParallel,
+        thumbAngle
+      };
+      pv.slices = buildPivotSlices(pv);
+      state.pivot = pv;
+      state.pickerMode = 'pivot';
+      state.hoverPivotIdx = 0;
+      drawWheel();
+    }
+
+    function selectFromPoint(x, y, dist, m) {
+      const deg = sliceIndexAt(x, y, m, 7);
+      const isParallel = dist < m.parOuterR;
+      let changed = false;
+
+      if (deg !== state.selectedDegree || isParallel !== state.onParallel) {
+        state.selectedDegree = deg;
+        state.onParallel = isParallel;
+        changed = true;
+      }
+
+      const prev = state.activeCell;
+      const o = state.holdOrigin;
+      const cellChanged = !prev || prev.degree !== deg || prev.isParallel !== isParallel;
+      if (cellChanged || !o || Math.hypot(x - o.x, y - o.y) > HOLD_SLOP_PX) {
+        state.activeCell = { degree: deg, isParallel };
+        restartHold(x, y);
+      }
+
+      if (changed) {
+        drawWheel();
+        drawStrumPad();
+      }
+    }
+
+    function handleWheelPointerDown(e) {
+      e.preventDefault();
+      ensureAudio();
+      if (state.wheelPointerId !== null) return;
+      state.wheelPointerId = e.pointerId;
+      const { x, y } = wheelXY(e);
+      const m = getWheelMetrics();
+      const dist = Math.hypot(x - m.cx, y - m.cy);
+      state.activeCell = null;
+      if (dist <= m.hubR) {
+        state.pivot = null;
+        state.pickerMode = 'key';
+        state.hoverRootIndex = state.rootIndex;
+        state.hoverScaleKey = null;
+        drawWheel();
+      } else if (dist <= m.maxR) {
+        selectFromPoint(x, y, dist, m);
+      }
+    }
+
+    function handleWheelPointerMove(e) {
+      if (e.buttons === 0 && e.pointerType === 'mouse') return;
+      if (e.pointerId !== state.wheelPointerId && e.pointerType !== 'mouse') return;
+      const { x, y } = wheelXY(e);
+      const m = getWheelMetrics();
+      const dx = x - m.cx;
+      const dy = y - m.cy;
+      const dist = Math.hypot(dx, dy);
+
+      if (state.pickerMode === 'pivot') {
+        const count = state.pivot ? state.pivot.slices.length : 0;
+        if (count > 0 && dist > m.hubR * 0.65) {
+          state.hoverPivotIdx = pivotSliceIndexAt(x, y, m, count);
+        } else {
+          state.hoverPivotIdx = 0;
+        }
+        drawWheel();
+      } else if (state.pickerMode === 'key') {
+        if (dist <= m.hubR) {
+          state.hoverScaleKey = null;
+        } else {
+          const ringIdx = Math.min(RING_ORDER.length - 1, Math.floor((dist - m.hubR) / m.ringW));
+          const slice = sliceIndexAt(x, y, m, 12);
+          state.hoverScaleKey = RING_ORDER[ringIdx].key;
+          state.hoverRootIndex = CIRCLE_OF_FIFTHS[slice];
+        }
+        drawWheel();
+      } else if (dist > m.hubR && dist <= m.maxR) {
+        selectFromPoint(x, y, dist, m);
+      } else {
+        clearHold();
+        state.activeCell = null;
+      }
+    }
+
+    function handleWheelPointerUp(e) {
+      if (e && e.pointerId !== state.wheelPointerId) return;
+      state.wheelPointerId = null;
+      state.activeCell = null;
+      clearHold();
+
+      if (state.pickerMode === 'pivot') {
+        const chosen = (state.pivot && state.hoverPivotIdx >= 0)
+          ? state.pivot.slices[state.hoverPivotIdx]
+          : null;
+        if (chosen && !chosen.isCancel) {
+          state.rootIndex = chosen.rootIndex;
+          state.scaleKey = chosen.scaleKey;
+          state.selectedDegree = chosen.degree;
+          state.onParallel = false;
+        } else if (state.pivot) {
+          state.selectedDegree = state.pivot.returnDegree;
+          state.onParallel = state.pivot.returnParallel;
+        }
+        state.pickerMode = null;
+        state.pivot = null;
+        state.hoverPivotIdx = -1;
+        drawWheel();
+        drawStrumPad();
+      } else if (state.pickerMode === 'key') {
+        if (state.hoverScaleKey) {
+          state.selectedDegree = 0;
+          state.rootIndex = state.hoverRootIndex;
+          state.scaleKey = state.hoverScaleKey;
+          state.onParallel = false;
+        }
+        state.pickerMode = null;
+        state.hoverScaleKey = null;
+        drawWheel();
+        drawStrumPad();
+      }
+    }
+
+    wheelCanvas.addEventListener('pointerdown', handleWheelPointerDown);
+    wheelCanvas.addEventListener('pointermove', handleWheelPointerMove);
+    window.addEventListener('pointerup', handleWheelPointerUp);
+    window.addEventListener('pointercancel', handleWheelPointerUp);
+
+    // =========================================================
+    // 4. RIGHT STRUMMING FRETBOARD CANVAS
+    // =========================================================
+    const strumCanvas = document.getElementById('strum-canvas');
+    const sCtx = strumCanvas.getContext('2d');
+    let strumAnimating = false;
+
+    function getStrumGeometry(w, h, stringCount) {
+      const padTop = 32;
+      const padBottom = 16;
+      const usableH = h - padTop - padBottom;
+      const stepY = usableH / Math.max(1, stringCount - 1);
+      return { padTop, padBottom, usableH, stepY };
+    }
+
+    // =========================================================
+    // 4b. CHORD COLUMNS (sustained, held-finger chords)
+    // =========================================================
+    const CHORD_ROW_NAMES = ['Root', '1st', '2nd', '3rd'];
+    const CHORD_SLOTS = 4;               // note slots in the voice (triads use 3, the 4th is muted)
+    const CHORD_GLIDE = 0.04;            // time constant (s) for notes sliding to a new chord/inversion
+    const CHORD_DEFAULT_VOLUME = 0.6;
+    const CHORD_LEVEL_SUM = 2.0;         // total level shared by the sounding notes
+    // Held fingers in press order. [0] is the "lead": its chord is the one sounding.
+    // Extra fingers wait; when the lead lifts, the sound glides to the next finger's chord.
+    const chordTouches = [];
+    let chordVoice = null;
+
+    function chordSignature() {
+      const c = getActiveChord();
+      return c.root + '|' + c.intervals.join(',');
+    }
+
+    function findChordTouch(pointerId) {
+      return chordTouches.find(t => t.pointerId === pointerId) || null;
+    }
+
+    // One row per inversion. Bass is kept in a narrow register so wheel changes move smoothly.
+    function getChordRows(fretId) {
+      const chord = getActiveChord();
+      const iv = chord.intervals;
+      let stack;
+      if (fretId === 'cTriad')   stack = iv.slice(0, 3);
+      else if (fretId === 'c7')  stack = iv.slice(0, 4);
+      else if (fretId === 'c9')  stack = [0, iv[1], iv[3], 14];
+      else                       stack = [0, iv[1], iv[3], 21];
+      const base = 45 + (((chord.root - 45) % 12) + 12) % 12;
+      return stack.map((_, k) => {
+        const semis = [...stack.slice(k), ...stack.slice(0, k).map(v => v + 12)];
+        const notes = semis.map(v => base + v);
+        return { notes, label: CHORD_ROW_NAMES[k], names: notes.map(m => NOTES[m % 12]).join(' ') };
+      });
+    }
+
+    function chordColumnGeometry(h, n) {
+      const top = 32, bottom = 8;
+      return { top, bottom, bandH: (h - top - bottom) / n };
+    }
+
+    function chordRowAt(y, h, n) {
+      const { top, bandH } = chordColumnGeometry(h, n);
+      const fromTop = Math.max(0, Math.min(n - 1, Math.floor((y - top) / bandH)));
+      return n - 1 - fromTop; // bottom band = root position
+    }
+
+    // Which chord column / row is under a point? null if it is over a strum column.
+    function chordTargetAt(x, y) {
+      const rect = strumCanvas.getBoundingClientRect();
+      const frets = getVisibleFrets();
+      const col = Math.max(0, Math.min(frets.length - 1, Math.floor(x / (rect.width / frets.length))));
+      const fret = frets[col];
+      if (!fret.chord) return null;
+      return { fretId: fret.id, row: chordRowAt(y, rect.height, getChordRows(fret.id).length) };
+    }
+
+    // The Sine Shaper tone drives the chord voice:
+    //   Harmonics -> one band-limited periodic-wave oscillator per note (cheap even at 12 harmonics)
+    //   Shimmer   -> inharmonic bell partials + a slightly detuned partial per note
+    //   Attack    -> swell time on press
+    //   Decay     -> how long the chord rings after release (a quarter of it)
+    function chordToneSettings(tone) {
+      const harmonics = Math.max(1, Math.min(12, Math.round(Number(tone.harmonics))));
+      const attack = Math.max(0.03, Math.min(0.8, Number(tone.attack)));
+      const release = Math.max(0.2, Math.min(1.2, Number(tone.decay) * 0.25));
+      const real = new Float32Array(harmonics + 1);
+      const imag = new Float32Array(harmonics + 1);
+      let hSum = 0;
+      for (let n = 1; n <= harmonics; n++) { imag[n] = 1 / n; hSum += 1 / n; }
+      const extras = buildPartialsFromTone(tone).filter(([mult]) => !Number.isInteger(mult));
+      const total = hSum + extras.reduce((sum, pt) => sum + pt[1], 0) || 1;
+      return { attack, release, real, imag, hSum, extras, total };
+    }
+
+    function slotNotes(notes, slot) {
+      return notes[Math.min(slot, notes.length - 1)]; // spare slot parks on the top note
+    }
+
+    function startChordVoice(fretId, row) {
+      const ctx = ensureAudio();
+      const now = ctx.currentTime;
+      const notes = getChordRows(fretId)[row].notes;
+      const tone = chordToneSettings(state.tone);
+      const wave = ctx.createPeriodicWave(tone.real, tone.imag);
+      const level = CHORD_LEVEL_SUM / notes.length;
+
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, now);
+      out.gain.linearRampToValueAtTime(CHORD_DEFAULT_VOLUME, now + tone.attack);
+      out.connect(masterGain);
+
+      const slots = [];
+      for (let i = 0; i < CHORD_SLOTS; i++) {
+        const noteGain = ctx.createGain();
+        noteGain.gain.value = i < notes.length ? level : 0;
+        noteGain.connect(out);
+        const f0 = midiToFreq(slotNotes(notes, i));
+        const oscs = [];
+
+        const main = ctx.createOscillator();
+        main.setPeriodicWave(wave);
+        main.frequency.value = f0;
+        const mainGain = ctx.createGain();
+        mainGain.gain.value = tone.hSum / tone.total;
+        main.connect(mainGain);
+        mainGain.connect(noteGain);
+        main.start(now);
+        oscs.push({ osc: main, mult: 1 });
+
+        tone.extras.forEach(([mult, lvl]) => {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = Math.min(18000, f0 * mult);
+          const g = ctx.createGain();
+          g.gain.value = lvl / tone.total;
+          osc.connect(g);
+          g.connect(noteGain);
+          osc.start(now);
+          oscs.push({ osc, mult });
+        });
+        slots.push({ noteGain, oscs });
+      }
+      return { fretId, row, out, slots, release: tone.release, sig: chordSignature() };
+    }
+
+    // Glide the held notes to a chord / inversion (the note count may change between columns)
+    function retuneChordVoice(voice, fretId, row) {
+      const notes = getChordRows(fretId)[row].notes;
+      const level = CHORD_LEVEL_SUM / notes.length;
+      const t = audioCtx.currentTime;
+      voice.slots.forEach((slot, i) => {
+        const f0 = midiToFreq(slotNotes(notes, i));
+        slot.oscs.forEach(({ osc, mult }) => {
+          osc.frequency.setTargetAtTime(Math.min(18000, f0 * mult), t, CHORD_GLIDE);
+        });
+        slot.noteGain.gain.setTargetAtTime(i < notes.length ? level : 0, t, CHORD_GLIDE);
+      });
+      voice.fretId = fretId;
+      voice.row = row;
+      voice.sig = chordSignature();
+    }
+
+    function releaseChordVoice(voice) {
+      const t = audioCtx.currentTime;
+      const rel = voice.release;
+      voice.out.gain.cancelScheduledValues(t);
+      voice.out.gain.setValueAtTime(Math.max(0.0001, voice.out.gain.value), t);
+      voice.out.gain.exponentialRampToValueAtTime(0.0001, t + rel);
+      const stopAt = t + rel + 0.05;
+      voice.slots.forEach(slot => slot.oscs.forEach(({ osc }) => osc.stop(stopAt)));
+      setTimeout(() => { try { voice.out.disconnect(); } catch (_) {} }, (rel + 0.3) * 1000);
+    }
+
+    // Called on every redraw: if the wheel changed chord while a chord is held, glide to it
+    function syncChordVoiceToChord() {
+      if (chordVoice && chordVoice.sig !== chordSignature()) {
+        retuneChordVoice(chordVoice, chordVoice.fretId, chordVoice.row);
+      }
+    }
+
+    function beginChordTouch(e, fret, y) {
+      const rect = strumCanvas.getBoundingClientRect();
+      const row = chordRowAt(y, rect.height, getChordRows(fret.id).length);
+      try { strumCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      chordTouches.push({ pointerId: e.pointerId, fretId: fret.id, row });
+      if (!chordVoice) chordVoice = startChordVoice(fret.id, row);
+      // otherwise the new finger waits until the lead finger lets go
+      drawStrumPad();
+    }
+
+    function moveChordTouch(e) {
+      const touch = findChordTouch(e.pointerId);
+      if (!touch) return;
+      const rect = strumCanvas.getBoundingClientRect();
+      const target = chordTargetAt(e.clientX - rect.left, e.clientY - rect.top);
+      if (!target) return; // wandered over a strum column: keep the last chord target
+      if (target.fretId === touch.fretId && target.row === touch.row) return;
+      touch.fretId = target.fretId;
+      touch.row = target.row;
+      if (touch === chordTouches[0] && chordVoice) retuneChordVoice(chordVoice, touch.fretId, touch.row);
+      drawStrumPad();
+    }
+
+    function endChordTouch(pointerId) {
+      const idx = chordTouches.findIndex(t => t.pointerId === pointerId);
+      if (idx < 0) return;
+      chordTouches.splice(idx, 1);
+      if (chordTouches.length === 0) {
+        if (chordVoice) releaseChordVoice(chordVoice);
+        chordVoice = null;
+      } else if (idx === 0 && chordVoice) {
+        // lead finger lifted while another is down: slide to that finger's chord
+        retuneChordVoice(chordVoice, chordTouches[0].fretId, chordTouches[0].row);
+      }
+      drawStrumPad();
+    }
+
+    function endAllChordTouches() {
+      if (chordTouches.length === 0 && !chordVoice) return;
+      chordTouches.length = 0;
+      if (chordVoice) releaseChordVoice(chordVoice);
+      chordVoice = null;
+      drawStrumPad();
+    }
+
+    window.addEventListener('blur', endAllChordTouches);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) endAllChordTouches(); });
+
+    function drawChordColumn(fx, fretW, h, fret) {
+      const rows = getChordRows(fret.id);
+      const n = rows.length;
+      const { bottom, bandH } = chordColumnGeometry(h, n);
+      const pad = 3;
+      rows.forEach((r, k) => {
+        const y0 = h - bottom - (k + 1) * bandH;
+        const isLead = chordTouches.length > 0 && chordTouches[0].fretId === fret.id && chordTouches[0].row === k;
+        const isWaiting = !isLead && chordTouches.some((t, i) => i > 0 && t.fretId === fret.id && t.row === k);
+        sCtx.globalAlpha = isLead ? 0.92 : (isWaiting ? 0.5 : 0.15);
+        sCtx.fillStyle = fret.color;
+        sCtx.fillRect(fx + pad, y0 + pad, fretW - pad * 2, bandH - pad * 2);
+        sCtx.globalAlpha = 1;
+        sCtx.lineWidth = (isLead || isWaiting) ? 2 : 1;
+        sCtx.strokeStyle = fret.color;
+        sCtx.strokeRect(fx + pad, y0 + pad, fretW - pad * 2, bandH - pad * 2);
+        sCtx.fillStyle = isLead ? '#0f172a' : '#f1f5f9';
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        const cx = fx + fretW / 2, cy = y0 + bandH / 2;
+        if (bandH >= 30) {
+          sCtx.font = '700 11px sans-serif';
+          sCtx.fillText(r.label, cx, cy - 7);
+          sCtx.font = '600 9.5px sans-serif';
+          sCtx.fillText(r.names, cx, cy + 7);
+        } else {
+          sCtx.font = '600 9.5px sans-serif';
+          sCtx.fillText(r.names, cx, cy);
+        }
+      });
+    }
+
+    // Scale-degree label for a note, relative to the current key's tonic
+    const DEGREE_NUMERALS = ['I', '\u266DII', 'II', '\u266DIII', 'III', 'IV', '\u266FIV', 'V', '\u266DVI', 'VI', '\u266DVII', 'VII'];
+    function midiToDegree(midi) {
+      return DEGREE_NUMERALS[(((midi - state.rootIndex) % 12) + 12) % 12];
+    }
+
+    function capsulePath(cx, cy, pw, ph) {
+      const r = ph / 2;
+      sCtx.beginPath();
+      sCtx.moveTo(cx - pw / 2 + r, cy - r);
+      sCtx.lineTo(cx + pw / 2 - r, cy - r);
+      sCtx.arc(cx + pw / 2 - r, cy, r, -Math.PI / 2, Math.PI / 2);
+      sCtx.lineTo(cx - pw / 2 + r, cy + r);
+      sCtx.arc(cx - pw / 2 + r, cy, r, Math.PI / 2, Math.PI * 1.5);
+      sCtx.closePath();
+    }
+
+    function drawStrumPad() {
+      syncChordVoiceToChord();
+      const rect = strumCanvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      sCtx.clearRect(0, 0, w, h);
+
+      const visibleFrets = getVisibleFrets();
+      const activeIdx = resolveActiveStrumIndex(visibleFrets);
+      if (activeIdx >= 0) state.activeFret = activeIdx;
+      else state.activeFret = Math.min(state.activeFret, visibleFrets.length - 1);
+
+      const fretW = w / visibleFrets.length;
+
+      visibleFrets.forEach((fret, idx) => {
+        const fx = idx * fretW;
+        const isCurrent = !fret.chord && idx === state.activeFret;
+        sCtx.fillStyle = isCurrent
+          ? 'rgba(56, 189, 248, 0.13)'
+          : (idx % 2 === 0 ? '#131722' : '#161b28');
+        sCtx.fillRect(fx, 0, fretW, h);
+
+        if (idx > 0) {
+          sCtx.beginPath();
+          sCtx.moveTo(fx, 0);
+          sCtx.lineTo(fx, h);
+          sCtx.lineWidth = 2;
+          sCtx.strokeStyle = '#2d3548';
+          sCtx.stroke();
+        }
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        if (!fret.chord) {
+          sCtx.fillStyle = isCurrent ? fret.color : '#64748b';
+          sCtx.font = isCurrent ? '700 11px sans-serif' : '600 10.5px sans-serif';
+          sCtx.fillText(fret.label, fx + fretW / 2, 17);
+        }
+      });
+
+      const now = performance.now();
+
+      // Every strum column shows its own strings and notes (letter + scale degree),
+      // so sliding sideways you can see whether you land on the same note or a new one.
+      visibleFrets.forEach((fret, idx) => {
+        if (fret.chord) return;
+        const fx = idx * fretW;
+        const isActiveCol = idx === state.activeFret;
+        const { notes, patternLen } = getArpeggioNotes(fret.id);
+        const stringCount = notes.length;
+        const { padTop, stepY } = getStrumGeometry(w, h, stringCount);
+        const basePillR = Math.max(6, Math.min(11, stepY * 0.42));
+        const fontPx = stringCount >= 18 ? 7.5 : (stringCount > 12 ? 8.5 : 9.5);
+        const cx = fx + fretW / 2;
+
+        for (let i = 0; i < stringCount; i++) {
+          const noteIdx = stringCount - 1 - i; // Highest pitch at top, lowest at bottom
+          const y = padTop + i * stepY;
+          const isOctaveRoot = (noteIdx % patternLen) === 0;
+          const lastHit = isActiveCol ? (state.activeStrings.get(noteIdx) || 0) : 0;
+          const glow = Math.max(0, 1 - (now - lastHit) / 450);
+
+          sCtx.beginPath();
+          sCtx.moveTo(fx, y);
+          sCtx.lineTo(fx + fretW, y);
+          sCtx.lineWidth = glow > 0 ? 2 + glow * 3 : (isOctaveRoot ? 1.85 : 1.15);
+          sCtx.strokeStyle = glow > 0
+            ? fret.color
+            : (isOctaveRoot ? '#475569' : '#263042');
+          sCtx.stroke();
+
+          // Capsule sized to its label: "G" + scale degree, no octave number
+          const name = NOTES[notes[noteIdx] % 12];
+          const deg = midiToDegree(notes[noteIdx]);
+          sCtx.font = `${isOctaveRoot ? '800' : '700'} ${fontPx}px sans-serif`;
+          const nameW = sCtx.measureText(name).width;
+          sCtx.font = `600 ${fontPx - 1}px sans-serif`;
+          const degW = sCtx.measureText(deg).width;
+          const gap = 3;
+          const pw = Math.min(fretW - 6, nameW + degW + gap + 12);
+          const ph = (glow > 0 ? basePillR + glow * 3.2 : basePillR) * 2;
+
+          sCtx.globalAlpha = isActiveCol ? 1 : 0.62;
+          capsulePath(cx, y, pw, ph);
+          sCtx.fillStyle = glow > 0 ? fret.color : (isOctaveRoot ? '#263247' : '#182030');
+          sCtx.fill();
+          sCtx.lineWidth = isOctaveRoot ? 1.6 : 1.15;
+          sCtx.strokeStyle = fret.color;
+          sCtx.stroke();
+
+          const textX = cx - (nameW + gap + degW) / 2;
+          sCtx.textAlign = 'left';
+          sCtx.textBaseline = 'middle';
+          sCtx.font = `${isOctaveRoot ? '800' : '700'} ${fontPx}px sans-serif`;
+          sCtx.fillStyle = glow > 0 ? '#0f172a' : '#f8fafc';
+          sCtx.fillText(name, textX, y);
+          sCtx.font = `600 ${fontPx - 1}px sans-serif`;
+          sCtx.fillStyle = glow > 0 ? '#0f172a' : fret.color;
+          sCtx.fillText(deg, textX + nameW + gap, y);
+          sCtx.globalAlpha = 1;
+        }
+      });
+
+      // Chord columns last: opaque background hides the strum strings behind them
+      visibleFrets.forEach((fret, idx) => {
+        if (!fret.chord) return;
+        const fx = idx * fretW;
+        sCtx.fillStyle = '#10141f';
+        sCtx.fillRect(fx, 0, fretW, h);
+        if (idx > 0) {
+          sCtx.beginPath();
+          sCtx.moveTo(fx, 0);
+          sCtx.lineTo(fx, h);
+          sCtx.lineWidth = 2;
+          sCtx.strokeStyle = '#2d3548';
+          sCtx.stroke();
+        }
+        drawChordColumn(fx, fretW, h, fret);
+        sCtx.fillStyle = fret.color;
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        sCtx.font = '700 10.5px sans-serif';
+        sCtx.fillText(fret.label, fx + fretW / 2, 11);
+        sCtx.font = '700 8px sans-serif';
+        sCtx.fillText('CHORD', fx + fretW / 2, 23);
+      });
+
+      if (state.activeStrings.size > 0) {
+        for (const [k, t] of state.activeStrings.entries()) {
+          if (now - t > 450) state.activeStrings.delete(k);
+        }
+        if (!strumAnimating) {
+          strumAnimating = true;
+          requestAnimationFrame(() => { strumAnimating = false; drawStrumPad(); });
+        }
+      }
+    }
+
+    function triggerStrumAt(x, y) {
+      const rect = strumCanvas.getBoundingClientRect();
+      const visibleFrets = getVisibleFrets();
+      const fretW = rect.width / visibleFrets.length;
+      const newFret = Math.max(0, Math.min(visibleFrets.length - 1, Math.floor(x / fretW)));
+      // Sliding across a chord column keeps the last strum column active
+      if (!visibleFrets[newFret].chord && newFret !== state.activeFret) {
+        state.activeFret = newFret;
+      }
+      const { notes } = getActiveArpeggioNotes();
+      const stringCount = notes.length;
+      if (stringCount === 0) return;
+      const { padTop, stepY } = getStrumGeometry(rect.width, rect.height, stringCount);
+
+      const clampedY = Math.max(padTop - stepY * 0.45, Math.min(padTop + (stringCount - 1) * stepY + stepY * 0.45, y));
+      const rowIdx = Math.max(0, Math.min(stringCount - 1, Math.round((clampedY - padTop) / stepY)));
+      const noteIdx = stringCount - 1 - rowIdx;
+
+      if (state.lastStrumString !== noteIdx) {
+        state.lastStrumString = noteIdx;
+        pluckNote(notes[noteIdx], 0.8);
+        state.activeStrings.set(noteIdx, performance.now());
+      }
+      drawStrumPad();
+    }
+
+    strumCanvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      ensureAudio();
+      const downRect = strumCanvas.getBoundingClientRect();
+      const downFrets = getVisibleFrets();
+      const downCol = Math.max(0, Math.min(downFrets.length - 1,
+        Math.floor((e.clientX - downRect.left) / (downRect.width / downFrets.length))));
+      if (downFrets[downCol].chord) {
+        beginChordTouch(e, downFrets[downCol], e.clientY - downRect.top);
+        return;
+      }
+      if (state.strumPointerId !== null) return;
+      state.strumPointerId = e.pointerId;
+      strumCanvas.setPointerCapture(e.pointerId);
+      state.lastStrumString = -1;
+      const rect = strumCanvas.getBoundingClientRect();
+      triggerStrumAt(e.clientX - rect.left, e.clientY - rect.top);
+    });
+
+    strumCanvas.addEventListener('pointermove', (e) => {
+      if (findChordTouch(e.pointerId)) { moveChordTouch(e); return; }
+      if (e.buttons === 0 && e.pointerType === 'mouse') return;
+      if (e.pointerId !== state.strumPointerId && e.pointerType !== 'mouse') return;
+      const rect = strumCanvas.getBoundingClientRect();
+      triggerStrumAt(e.clientX - rect.left, e.clientY - rect.top);
+    });
+
+    function handleStrumPointerUp(e) {
+      if (findChordTouch(e.pointerId)) { endChordTouch(e.pointerId); return; }
+      if (e.pointerId !== state.strumPointerId) return;
+      state.strumPointerId = null;
+      state.lastStrumString = -1;
+      drawStrumPad();
+    }
+
+    strumCanvas.addEventListener('pointerup', handleStrumPointerUp);
+    strumCanvas.addEventListener('pointercancel', handleStrumPointerUp);
+
+    // =========================================================
+    // 5. OPTIONS MODAL & COLUMN / TONE CONTROLS
+    // =========================================================
+    const optionsModal = document.getElementById('options-modal');
+    const optionsBtn = document.getElementById('options-btn');
+    const closeOptionsBtn = document.getElementById('close-options');
+
+    function openOptionsModal() {
+      syncOptionsUI();
+      optionsModal.classList.add('open');
+    }
+
+    function closeOptionsModal() {
+      optionsModal.classList.remove('open');
+      drawStrumPad();
+    }
+
+    optionsBtn.addEventListener('click', openOptionsModal);
+    closeOptionsBtn.addEventListener('click', closeOptionsModal);
+    optionsModal.addEventListener('click', (e) => {
+      if (e.target === optionsModal) closeOptionsModal();
+    });
+
+    // Tabs inside Options
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // ---------------------------------------------------------
+    // Column chips: tap to toggle, drag to reorder / enable / disable
+    // ---------------------------------------------------------
+    const colActiveBox = document.getElementById('col-active');
+    const colAvailBox  = document.getElementById('col-available');
+    const DRAG_THRESHOLD_PX = 8;
+
+    function refreshAfterColumnChange() {
+      syncOptionsUI();
+      drawStrumPad();
+    }
+
+    function toggleColumn(id) {
+      const idx = state.enabledFretIds.indexOf(id);
+      if (idx >= 0) {
+        if (state.enabledFretIds.length <= 1) return; // keep at least 1 column
+        state.enabledFretIds.splice(idx, 1);
+      } else {
+        state.enabledFretIds.push(id); // new columns join the right end of the row
+      }
+      refreshAfterColumnChange();
+    }
+
+    function renderColumnChips() {
+      colActiveBox.innerHTML = '';
+      colAvailBox.innerHTML = '';
+      state.enabledFretIds.forEach(id => {
+        const fret = ALL_FRETS.find(f => f.id === id);
+        if (fret) colActiveBox.appendChild(makeColumnChip(fret, true));
+      });
+      ALL_FRETS.filter(f => !state.enabledFretIds.includes(f.id))
+        .forEach(f => colAvailBox.appendChild(makeColumnChip(f, false)));
+    }
+
+    function makeColumnChip(fret, isActive) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'col-chip' + (isActive ? ' active' : '');
+      chip.dataset.fretId = fret.id;
+      chip.style.setProperty('--chip-color', fret.color);
+      chip.innerHTML = `<span class="dot" style="background:${fret.color}"></span>${fret.label}${fret.chord ? ' Chord' : ''}`;
+      attachChipInteraction(chip, fret.id);
+      return chip;
+    }
+
+    function attachChipInteraction(chip, id) {
+      let pid = null, startX = 0, startY = 0, dragging = false, ghost = null, drop = null, swallowClick = false;
+
+      chip.addEventListener('contextmenu', e => e.preventDefault());
+
+      // Plain tap / keyboard activation toggles; a finished drag never does.
+      chip.addEventListener('click', () => {
+        if (swallowClick) { swallowClick = false; return; }
+        toggleColumn(id);
+      });
+
+      chip.addEventListener('pointerdown', e => {
+        if (pid !== null) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        pid = e.pointerId;
+        startX = e.clientX;
+        startY = e.clientY;
+        dragging = false;
+        drop = null;
+        try { chip.setPointerCapture(pid); } catch (_) {}
+      });
+
+      chip.addEventListener('pointermove', e => {
+        if (e.pointerId !== pid) return;
+        if (!dragging) {
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_THRESHOLD_PX) return;
+          dragging = true;
+          chip.classList.add('dragging');
+          ghost = chip.cloneNode(true);
+          ghost.classList.remove('dragging');
+          ghost.classList.add('drag-ghost');
+          document.body.appendChild(ghost);
+        }
+        ghost.style.left = e.clientX + 'px';
+        ghost.style.top = e.clientY + 'px';
+        drop = computeDrop(e.clientX, e.clientY, id);
+      });
+
+      function endInteraction(e, cancelled) {
+        if (e.pointerId !== pid) return;
+        pid = null;
+        try { chip.releasePointerCapture(e.pointerId); } catch (_) {}
+        if (!dragging) return; // a tap: the click handler does the toggle
+        dragging = false;
+        swallowClick = true;
+        setTimeout(() => { swallowClick = false; }, 60);
+        if (ghost) { ghost.remove(); ghost = null; }
+        clearDropMarks();
+        if (!cancelled && drop) applyDrop(id, drop);
+        drop = null;
+        refreshAfterColumnChange(); // always re-render to clear the dragging state
+      }
+      chip.addEventListener('pointerup', e => endInteraction(e, false));
+      chip.addEventListener('pointercancel', e => endInteraction(e, true));
+    }
+
+    function clearDropMarks() {
+      colActiveBox.classList.remove('drop-hot');
+      colAvailBox.classList.remove('drop-hot');
+      document.querySelectorAll('.col-chip.insert-before, .col-chip.insert-after').forEach(c => {
+        c.classList.remove('insert-before', 'insert-after');
+      });
+    }
+
+    // Works out where the dragged chip would land and paints the indicator
+    function computeDrop(x, y, id) {
+      clearDropMarks();
+      const pad = 6;
+      const inside = r => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+
+      if (inside(colActiveBox.getBoundingClientRect())) {
+        const others = [...colActiveBox.querySelectorAll('.col-chip')].filter(c => c.dataset.fretId !== id);
+        let index = others.length;
+        for (let i = 0; i < others.length; i++) {
+          const r = others[i].getBoundingClientRect();
+          if (y < r.top || (y <= r.bottom && x < r.left + r.width / 2)) { index = i; break; }
+        }
+        colActiveBox.classList.add('drop-hot');
+        if (others.length > 0) {
+          if (index < others.length) others[index].classList.add('insert-before');
+          else others[others.length - 1].classList.add('insert-after');
+        }
+        return { zone: 'active', index };
+      }
+      if (inside(colAvailBox.getBoundingClientRect())) {
+        colAvailBox.classList.add('drop-hot');
+        return { zone: 'available' };
+      }
+      return null;
+    }
+
+    function applyDrop(id, drop) {
+      const rest = state.enabledFretIds.filter(f => f !== id);
+      if (drop.zone === 'active') {
+        rest.splice(drop.index, 0, id);
+        state.enabledFretIds = rest;
+      } else if (drop.zone === 'available') {
+        if (rest.length === 0) return; // keep at least 1 column
+        state.enabledFretIds = rest;
+      }
+    }
+
+    // Layout preset buttons
+    document.querySelectorAll('[data-layout]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.enabledFretIds = [...LAYOUT_PRESETS[btn.dataset.layout]];
+        state.activeFret = 0;
+        syncOptionsUI();
+        drawStrumPad();
+      });
+    });
+
+    // Octave count buttons
+    document.querySelectorAll('[data-octaves]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.octavesPerColumn = Number(btn.dataset.octaves);
+        syncOptionsUI();
+        drawStrumPad();
+      });
+    });
+
+    // Tone preset buttons
+    document.querySelectorAll('[data-tone]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.tone;
+        if (key === 'custom') return;
+        state.toneKey = key;
+        state.tone = { ...TONE_PRESETS[key] };
+        syncOptionsUI();
+        // Quick preview pluck of current chord root
+        pluckNote(60 + (state.rootIndex % 12), 0.7);
+      });
+    });
+
+    function syncOptionsUI() {
+      // Column chips (active row keeps user order, the rest sit in the tray)
+      renderColumnChips();
+
+      // Layout preset highlights
+      document.querySelectorAll('[data-layout]').forEach(btn => {
+        const target = LAYOUT_PRESETS[btn.dataset.layout];
+        const isMatch = target.length === state.enabledFretIds.length &&
+          target.every((id, i) => state.enabledFretIds[i] === id);
+        btn.classList.toggle('active', isMatch);
+      });
+
+      // Octave count highlights
+      document.querySelectorAll('[data-octaves]').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.octaves) === state.octavesPerColumn);
+      });
+
+      // Tone preset highlights
+      const customPill = document.getElementById('custom-tone-pill');
+      customPill.style.display = state.toneKey === 'custom' ? 'inline-block' : 'none';
+      document.querySelectorAll('[data-tone]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tone === state.toneKey);
+      });
+
+      const t = state.tone;
+      document.getElementById('active-tone-summary').textContent =
+        `Active: ${t.name || 'Custom'} — Attack ${Number(t.attack).toFixed(3)}s, Decay ${Number(t.decay).toFixed(2)}s, Harmonics ${t.harmonics}, Shimmer ${t.shimmer}%`;
+    }
+
+    // =========================================================
+    // 6. SINE SHAPER MODAL (Integrated Single-File Studio)
+    // =========================================================
+    const shaperModal = document.getElementById('shaper-modal');
+    const openShaperBtn = document.getElementById('open-shaper-btn');
+    const closeShaperBtn = document.getElementById('close-shaper-btn');
+    const applyShaperBtn = document.getElementById('apply-shaper-btn');
+
+    const sSliders = {
+      attack:    document.getElementById('s-attack'),
+      decay:     document.getElementById('s-decay'),
+      harmonics: document.getElementById('s-harmonics'),
+      shimmer:   document.getElementById('s-shimmer')
+    };
+
+    let shaperOctave = 4;
+    let draftTone = { ...state.tone };
+
+    function updateShaperLabels() {
+      document.getElementById('s-attack-val').textContent    = Number(sSliders.attack.value).toFixed(3) + ' s';
+      document.getElementById('s-decay-val').textContent     = Number(sSliders.decay.value).toFixed(2) + ' s';
+      document.getElementById('s-harmonics-val').textContent = sSliders.harmonics.value;
+      document.getElementById('s-shimmer-val').textContent   = sSliders.shimmer.value + '%';
+    }
+
+    function readDraftFromSliders(customName = 'Custom Tone') {
+      draftTone = {
+        name: customName,
+        attack: Number(sSliders.attack.value),
+        decay: Number(sSliders.decay.value),
+        harmonics: Number(sSliders.harmonics.value),
+        shimmer: Number(sSliders.shimmer.value)
+      };
+    }
+
+    function loadToneIntoShaper(toneObj) {
+      sSliders.attack.value = toneObj.attack;
+      sSliders.decay.value = toneObj.decay;
+      sSliders.harmonics.value = toneObj.harmonics;
+      sSliders.shimmer.value = toneObj.shimmer;
+      draftTone = { ...toneObj };
+      updateShaperLabels();
+    }
+
+    // Wave preview canvas
+    const waveCanvas = document.getElementById('wave-canvas');
+    const wctx = waveCanvas.getContext('2d');
+    let waveTimer = null;
+    let waveHolding = false;
+
+    function showWave() {
+      waveCanvas.classList.add('show');
+      drawWave();
+      clearTimeout(waveTimer);
+      if (!waveHolding) {
+        waveTimer = setTimeout(() => waveCanvas.classList.remove('show'), 1200);
+      }
+    }
+
+    function drawWave() {
+      const dpr = window.devicePixelRatio || 1;
+      const W = waveCanvas.clientWidth;
+      const H = waveCanvas.clientHeight;
+      if (!W || !H) return;
+      waveCanvas.width = W * dpr;
+      waveCanvas.height = H * dpr;
+      wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      wctx.clearRect(0, 0, W, H);
+
+      const pad = 10, gap = 14;
+      const top = 24, bottom = H - pad;
+      const midY = (top + bottom) / 2;
+      const halfH = (bottom - top) / 2;
+      const leftX = pad, leftW = W / 2 - pad - gap / 2;
+      const rightX = W / 2 + gap / 2, rightW = W / 2 - pad - gap / 2;
+
+      wctx.font = '11px sans-serif';
+      wctx.fillStyle = '#94a3b8';
+      wctx.fillText('Wave shape', leftX, 15);
+      wctx.fillText('Volume envelope (5 s)', rightX, 15);
+
+      const partials = buildPartialsFromTone(draftTone);
+      const N = 220, cycles = 2;
+      const samples = [];
+      let peak = 0;
+      for (let i = 0; i <= N; i++) {
+        const t = (i / N) * cycles;
+        let y = 0;
+        partials.forEach(([mult, level]) => { y += level * Math.sin(2 * Math.PI * mult * t); });
+        samples.push(y);
+        peak = Math.max(peak, Math.abs(y));
+      }
+
+      wctx.strokeStyle = '#334155';
+      wctx.lineWidth = 1;
+      wctx.beginPath(); wctx.moveTo(leftX, midY); wctx.lineTo(leftX + leftW, midY); wctx.stroke();
+
+      wctx.setLineDash([4, 4]);
+      wctx.beginPath();
+      for (let i = 0; i <= N; i++) {
+        const x = leftX + (i / N) * leftW;
+        const y = midY - Math.sin(2 * Math.PI * (i / N) * cycles) * halfH * 0.88;
+        i ? wctx.lineTo(x, y) : wctx.moveTo(x, y);
+      }
+      wctx.stroke();
+      wctx.setLineDash([]);
+
+      wctx.strokeStyle = '#38bdf8';
+      wctx.lineWidth = 2.2;
+      wctx.beginPath();
+      samples.forEach((v, i) => {
+        const x = leftX + (i / N) * leftW;
+        const y = midY - (v / (peak || 1)) * halfH * 0.88;
+        i ? wctx.lineTo(x, y) : wctx.moveTo(x, y);
+      });
+      wctx.stroke();
+
+      const attack = Math.max(0.005, Number(draftTone.attack));
+      const decay = Number(draftTone.decay);
+      const T = 5;
+      const env = t => t < attack ? t / attack
+                     : t < attack + decay ? Math.pow(0.0001, (t - attack) / decay)
+                     : 0;
+      const M = 260;
+      wctx.strokeStyle = '#334155';
+      wctx.lineWidth = 1;
+      wctx.beginPath(); wctx.moveTo(rightX, midY); wctx.lineTo(rightX + rightW, midY); wctx.stroke();
+
+      wctx.beginPath();
+      for (let i = 0; i <= M; i++) {
+        const x = rightX + (i / M) * rightW;
+        const y = midY - env((i / M) * T) * halfH * 0.88;
+        i ? wctx.lineTo(x, y) : wctx.moveTo(x, y);
+      }
+      for (let i = M; i >= 0; i--) {
+        wctx.lineTo(rightX + (i / M) * rightW, midY + env((i / M) * T) * halfH * 0.88);
+      }
+      wctx.closePath();
+      wctx.globalAlpha = 0.25;
+      wctx.fillStyle = '#38bdf8';
+      wctx.fill();
+      wctx.globalAlpha = 1;
+      wctx.strokeStyle = '#38bdf8';
+      wctx.lineWidth = 2;
+      wctx.stroke();
+    }
+
+    Object.values(sSliders).forEach(s => {
+      s.addEventListener('input', () => {
+        readDraftFromSliders('Custom Tone');
+        updateShaperLabels();
+        showWave();
+      });
+      s.addEventListener('pointerdown', () => {
+        waveHolding = true;
+        showWave();
+      });
+    });
+
+    ['pointerup', 'pointercancel'].forEach(ev => {
+      window.addEventListener(ev, () => {
+        if (waveHolding) {
+          waveHolding = false;
+          showWave();
+        }
+      });
+    });
+
+    // Build 12-note test keyboard inside Sine Shaper
+    const shaperKeysBox = document.getElementById('shaper-keys');
+    SHAPER_NOTE_NAMES.forEach((name, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 's-key' + (name.includes('#') ? ' sharp' : '');
+      btn.textContent = name;
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const midi = 12 * (shaperOctave + 1) + idx;
+        playFrequencyWithTone(midiToFreq(midi), draftTone, 0.85);
+        btn.classList.add('down');
+        setTimeout(() => btn.classList.remove('down'), 150);
+      });
+      shaperKeysBox.appendChild(btn);
+    });
+
+    const shaperOctLabel = document.getElementById('shaper-oct-label');
+    function setShaperOctave(oct) {
+      shaperOctave = Math.min(7, Math.max(1, oct));
+      shaperOctLabel.textContent = 'Octave ' + shaperOctave;
+    }
+    document.getElementById('shaper-oct-down').addEventListener('click', () => setShaperOctave(shaperOctave - 1));
+    document.getElementById('shaper-oct-up').addEventListener('click', () => setShaperOctave(shaperOctave + 1));
+
+    // Shaper presets
+    document.querySelectorAll('[data-shaper-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.shaperPreset;
+        const preset = TONE_PRESETS[key];
+        loadToneIntoShaper(preset);
+        showWave();
+      });
+    });
+
+    openShaperBtn.addEventListener('click', () => {
+      loadToneIntoShaper(state.tone);
+      optionsModal.classList.remove('open');
+      shaperModal.classList.add('open');
+      setTimeout(showWave, 40);
+    });
+
+    closeShaperBtn.addEventListener('click', () => {
+      shaperModal.classList.remove('open');
+      openOptionsModal();
+    });
+
+    applyShaperBtn.addEventListener('click', () => {
+      // Check if draft matches a named preset, otherwise mark custom
+      const matchedKey = Object.keys(TONE_PRESETS).find(k => {
+        const p = TONE_PRESETS[k];
+        return p.attack === draftTone.attack &&
+               p.decay === draftTone.decay &&
+               p.harmonics === draftTone.harmonics &&
+               p.shimmer === draftTone.shimmer;
+      });
+      if (matchedKey) {
+        state.toneKey = matchedKey;
+        state.tone = { ...TONE_PRESETS[matchedKey] };
+      } else {
+        state.toneKey = 'custom';
+        state.tone = { ...draftTone, name: 'Custom Tone' };
+      }
+      shaperModal.classList.remove('open');
+      openOptionsModal();
+    });
+
+    shaperModal.addEventListener('click', (e) => {
+      if (e.target === shaperModal) {
+        shaperModal.classList.remove('open');
+        openOptionsModal();
+      }
+    });
+
+    // =========================================================
+    // 7. RESPONSIVE CANVAS SCALING & FULLSCREEN
+    // =========================================================
+    function resizeCanvases() {
+      [wheelCanvas, strumCanvas].forEach((canvas) => {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      });
+      drawWheel();
+      drawStrumPad();
+    }
+    window.addEventListener('resize', resizeCanvases);
+
+    const fsBtn = document.getElementById('fs-btn');
+    const fsRoot = document.documentElement;
+    const fsSupported = !!(fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen);
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+    function syncFsButton() {
+      fsBtn.textContent = isFullscreen() ? '✕ Exit' : '⛶ Full';
+      setTimeout(resizeCanvases, 150);
+    }
+    async function toggleFullscreen() {
+      try {
+        if (!isFullscreen()) {
+          const req = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen;
+          await req.call(fsRoot);
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        } else {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          await exit.call(document);
+        }
+      } catch (err) {
+        console.warn('Fullscreen failed:', err);
+      }
+    }
+    if (fsSupported) {
+      fsBtn.addEventListener('click', toggleFullscreen);
+      document.addEventListener('fullscreenchange', syncFsButton);
+      document.addEventListener('webkitfullscreenchange', syncFsButton);
+    } else {
+      fsBtn.style.display = 'none';
+    }
+
+    syncOptionsUI();
+    resizeCanvases();
+  </script>
+</body>
+</html>
