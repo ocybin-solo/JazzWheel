@@ -421,7 +421,11 @@
     }
 
     .shaper-stage {
-      position: relative;
+      position: sticky;            /* stays on screen while you scroll through the sliders */
+      top: 0;
+      z-index: 6;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
       background: #0f1420;
       border: 1px solid #262f42;
       border-radius: 10px;
@@ -454,17 +458,17 @@
 
     .shaper-keys {
       display: grid;
-      grid-template-columns: repeat(12, 1fr);
+      grid-template-columns: repeat(13, 1fr);
       gap: 4px;
     }
 
     .s-key {
-      height: 68px;
+      height: 64px;
       display: flex;
       flex-direction: column;
-      justify-content: flex-end;
+      justify-content: space-between;
       align-items: center;
-      padding-bottom: 6px;
+      padding: 4px 0 5px;
       background: #f1f5f9;
       color: #0f172a;
       border: 1px solid #94a3b8;
@@ -479,7 +483,14 @@
       background: #1e293b;
       color: #f8fafc;
       border-color: #475569;
-      height: 54px;
+      height: 50px;
+    }
+
+    .s-bind {
+      font-size: 10px;
+      font-weight: 600;
+      opacity: 0.7;
+      line-height: 1;
     }
 
     .s-key.down {
@@ -534,6 +545,58 @@
     .s-slider-head output {
       color: #38bdf8;
       font-variant-numeric: tabular-nums;
+    }
+
+    .s-label-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .s-help-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      touch-action: none;
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .s-help-btn:hover {
+      border-color: #38bdf8;
+      color: #e2e8f0;
+    }
+
+    .s-help-btn.armed {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      color: #ffffff;
+      transform: scale(0.9) translateY(1px);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(56, 189, 248, 0.35);
+    }
+
+    #slider-help-modal {
+      z-index: 250;
+    }
+
+    .slider-help-card {
+      width: min(440px, 92vw);
+    }
+
+    .slider-help-copy {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: #e2e8f0;
     }
 
     .s-slider-row input[type=range] {
@@ -663,7 +726,8 @@
     .modal-card .pill-btn,
     .modal-card .tab-btn,
     .modal-card .icon-close { touch-action: manipulation; }
-    .modal-card .col-chip { touch-action: none; }
+    .modal-card .col-chip,
+    .modal-card .s-help-btn { touch-action: none; }
   </style>
 </head>
 <body>
@@ -1001,8 +1065,9 @@
               <button id="shaper-oct-down" class="pill-btn" style="padding:4px 10px;" type="button">&minus;</button>
               <output id="shaper-oct-label">Octave 4</output>
               <button id="shaper-oct-up" class="pill-btn" style="padding:4px 10px;" type="button">+</button>
+              <span id="shaper-held" class="hint-text" style="font-size:11px; min-width:78px;">keys down: 0</span>
             </div>
-            <span class="hint-text" style="font-size:11px;">Tap keys to test &bull; Drag sliders to inspect wave</span>
+            <span class="hint-text" style="font-size:11px;">Left hand: A Z W S E D F V = C D E F G A B C' &bull; Q 2 3 R T = sharps &bull; X / C = octave &minus; / + &bull; hold several for chords</span>
           </div>
           <div id="shaper-keys" class="shaper-keys"></div>
           <canvas id="wave-canvas" aria-hidden="true"></canvas>
@@ -1040,6 +1105,14 @@
                 <output id="s-shimmer-val"></output>
               </div>
               <input type="range" id="s-shimmer" min="0" max="100" step="1" value="8">
+            </div>
+
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-pluck">Pluck Transient</label>
+                <output id="s-pluck-val"></output>
+              </div>
+              <input type="range" id="s-pluck" min="0" max="100" step="1" value="0">
             </div>
           </div>
 
@@ -1104,6 +1177,20 @@
               </div>
               <input type="range" id="s-trem-rate" min="0" max="100" step="1" value="0">
             </div>
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-detune">Detune</label>
+                <output id="s-detune-val"></output>
+              </div>
+              <input type="range" id="s-detune" min="0" max="50" step="1" value="0">
+            </div>
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-spread">Stereo spread</label>
+                <output id="s-spread-val"></output>
+              </div>
+              <input type="range" id="s-spread" min="0" max="100" step="1" value="0">
+            </div>
           </div>
           <div class="zone-label">Space</div>
           <div class="shaper-sliders">
@@ -1158,6 +1245,23 @@
             <button class="pill-btn" data-shaper-preset="echo" type="button">Echo Pluck</button>
             <button class="pill-btn" data-shaper-preset="wobble" type="button">Wobble Keys</button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SLIDER DESCRIPTION POPUP
+       ========================================================= -->
+  <div id="slider-help-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="slider-help-title">
+    <div class="modal-card slider-help-card">
+      <div class="modal-header">
+        <h2 id="slider-help-title">Slider Info</h2>
+        <button id="close-slider-help-btn" class="icon-close" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="opt-group">
+          <p id="slider-help-text" class="slider-help-copy"></p>
         </div>
       </div>
     </div>
@@ -1324,13 +1428,13 @@
     const TONE_PRESETS = {
       harp:  { name: 'Warm Harp', attack: 0.015, decay: 1.6, harmonics: 3, shimmer: 8  },
       sine:  { name: 'Pure Sine', attack: 0.01,  decay: 1.0, harmonics: 1, shimmer: 0  },
-      flute: { name: 'Flute',     attack: 0.08,  decay: 1.2, harmonics: 3, shimmer: 5  },
+      flute: { name: 'Flute',     attack: 0.10,  decay: 0.8, harmonics: 2, shimmer: 0,  trem: 15, tremRate: 70, reverb: 15, reverbSize: 30 },   // slow breathy swell, short, soft vibrato
       piano: { name: 'Piano',     attack: 0.005, decay: 1.8, harmonics: 8, shimmer: 10 },
       bell:  { name: 'Glass Bell',attack: 0.005, decay: 3.5, harmonics: 2, shimmer: 80 },
       // drive / driveType / driveMode / mix (Blend) / cut (Tone) are optional: a preset without them is clean
       crunch: { name: 'Crunch',     attack: 0.005, decay: 1.4, harmonics: 6, shimmer: 0,  drive: 30, driveType: 'soft', driveMode: 'note', mix: 100, cut: 75 },
-      heavy:  { name: 'Heavy Dist', attack: 0.005, decay: 2.2, harmonics: 9, shimmer: 0,  drive: 75, driveType: 'hard', driveMode: 'note', mix: 100, cut: 55 },
-      fuzz:   { name: 'Fuzz',       attack: 0.008, decay: 2.0, harmonics: 5, shimmer: 0,  drive: 70, driveType: 'fuzz', driveMode: 'note', mix: 100, cut: 50 },
+      heavy:  { name: 'Heavy Dist', attack: 0.005, decay: 2.6, harmonics: 10, shimmer: 0, drive: 70, driveType: 'hard', driveMode: 'note', mix: 100, cut: 80 },   // tight, bright, edgy
+      fuzz:   { name: 'Fuzz',       attack: 0.015, decay: 1.4, harmonics: 3, shimmer: 0,  drive: 90, driveType: 'fuzz', driveMode: 'note', mix: 100, cut: 28 },   // dark, woolly, lopsided
       fold:   { name: 'Wavefold',   attack: 0.005, decay: 1.8, harmonics: 2, shimmer: 12, drive: 55, driveType: 'fold', driveMode: 'note', mix: 100, cut: 70 },
       // Movement / Space knobs: chorus, trem, tremRate, echo, echoTime, echoFb, reverb, reverbSize (0-100)
       dream:  { name: 'Dream Pad',  attack: 0.12,  decay: 2.6, harmonics: 4, shimmer: 6,  chorus: 60, reverb: 55, reverbSize: 65 },
@@ -1586,13 +1690,28 @@
     // =========================================================
     let audioCtx = null;
     let masterGain = null;
+    let pluckNoiseBuf = null;
 
     function ensureAudio() {
       if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const nLen = Math.floor(audioCtx.sampleRate * 0.035);
+        pluckNoiseBuf = audioCtx.createBuffer(1, nLen, audioCtx.sampleRate);
+        const nd = pluckNoiseBuf.getChannelData(0);
+        for (let i = 0; i < nLen; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nLen);
         masterGain = audioCtx.createGain();
         masterGain.gain.value = 0.32;
-        masterGain.connect(audioCtx.destination);
+        // Safety limiter: invisible at normal levels (below 0.7), but when several loud notes stack up it rounds
+        // the peaks off smoothly instead of letting them hard-clip, which sounds like crackle.
+        const limiter = audioCtx.createWaveShaper();
+        const limN = 2049, limCurve = new Float32Array(limN);
+        for (let i = 0; i < limN; i++) {
+          const x = (i / (limN - 1)) * 2 - 1, a = Math.abs(x);
+          limCurve[i] = Math.sign(x) * (a <= 0.7 ? a : 0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27));
+        }
+        limiter.curve = limCurve;
+        masterGain.connect(limiter);
+        limiter.connect(audioCtx.destination);
       }
       if (audioCtx.state === 'suspended') {
         audioCtx.resume();
@@ -1640,13 +1759,18 @@
     const fxBuses = {};
     // Movement + Space knobs: tone field -> slider id (a tone without them just has them at their defaults)
     const FX_TAIL = {
+      pluck: 's-pluck', detune: 's-detune', spread: 's-spread',
       chorus: 's-chorus', trem: 's-trem', tremRate: 's-trem-rate',
       echo: 's-echo', echoTime: 's-echo-time', echoFb: 's-echo-fb',
       reverb: 's-reverb', reverbSize: 's-reverb-size'
     };
-    const FX_TAIL_DEFAULT = { chorus: 0, trem: 0, tremRate: 40, echo: 0, echoTime: 35, echoFb: 35, reverb: 0, reverbSize: 50 };
+    const FX_TAIL_DEFAULT = {
+      pluck: 0, detune: 0, spread: 0,
+      chorus: 0, trem: 0, tremRate: 40, echo: 0, echoTime: 35, echoFb: 35, reverb: 0, reverbSize: 50
+    };
     function fxTailLabel(key, v) {
       v = Number(v);
+      if (key === 'detune') return v + ' ct';
       if (key === 'echoTime') return Math.round(60 * Math.pow(14, v / 100)) + ' ms';
       if (key === 'tremRate') return (0.5 * Math.pow(18, v / 100)).toFixed(1) + ' Hz';
       if (key === 'reverbSize') return (0.5 * Math.pow(8, v / 100)).toFixed(1) + ' s';
@@ -1960,13 +2084,18 @@
     function fxSame(a, b) {
       const x = fxOf(a), y = fxOf(b);
       if (x.cut !== y.cut || x.drive !== y.drive) return false;
-      if (Object.keys(FX_TAIL_DEFAULT).some(k => x[k] !== y[k])) return false;
+      // a speed / time / size knob only matters while its effect is actually on
+      const parent = { tremRate: 'trem', echoTime: 'echo', echoFb: 'echo', reverbSize: 'reverb' };
+      if (Object.keys(FX_TAIL_DEFAULT).some(k => x[k] !== y[k] && (!parent[k] || x[parent[k]] > 0))) return false;
       return x.drive === 0 || (x.type === y.type && x.mix === y.mix && x.mode === y.mode);
     }
 
     function fxSummary(tone) {
       const fx = fxOf(tone);
-      return (fx.drive > 0 ? `, Drive ${fx.drive}% (${FX_LABELS[fx.type]}, ${fx.mode === 'note' ? 'each note' : 'whole mix'})` : '') +
+      return (fx.pluck > 0 ? `, Pluck ${fx.pluck}%` : '') +
+             (fx.detune > 0 ? `, Detune ${fx.detune}ct` : '') +
+             (fx.spread > 0 ? `, Spread ${fx.spread}%` : '') +
+             (fx.drive > 0 ? `, Drive ${fx.drive}% (${FX_LABELS[fx.type]}, ${fx.mode === 'note' ? 'each note' : 'whole mix'})` : '') +
              (fx.drive > 0 && fx.mix < 100 ? `, Blend ${fx.mix}%` : '') +
              (fx.cut < 100 ? `, Tone ${fx.cut}%` : '') +
              (fx.chorus > 0 ? `, Chorus ${fx.chorus}%` : '') +
@@ -1987,29 +2116,68 @@
       return out.map(v => v / pk);
     }
 
-function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = 'notes') {
+    function connectWithSpread(ctx, source, dest, freq, spreadPct) {
+      if (!spreadPct || spreadPct <= 0 || !ctx.createStereoPanner) {
+        source.connect(dest);
+        return null;
+      }
+      const midi = 69 + 12 * Math.log2(Math.max(20, freq) / 440);
+      const norm = Math.max(-1, Math.min(1, (midi - 60) / 24));
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = norm * (spreadPct / 100);
+      source.connect(pan);
+      pan.connect(dest);
+      return pan;
+    }
+
+    function triggerPluckTransient(ctx, dest, freq, velocity, pluckPct, now) {
+      if (!pluckPct || pluckPct <= 0 || !pluckNoiseBuf) return;
+      const src = ctx.createBufferSource();
+      src.buffer = pluckNoiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = Math.min(14000, Math.max(200, freq * 2.5));
+      bp.Q.value = 2.0;
+      const pg = ctx.createGain();
+      const peak = velocity * (pluckPct / 100) * 0.55;
+      pg.gain.setValueAtTime(Math.max(0.0001, peak), now);
+      pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+      src.connect(bp);
+      bp.connect(pg);
+      pg.connect(dest);
+      src.start(now);
+      src.stop(now + 0.03);
+    }
+
+    function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = 'notes') {
       const ctx = ensureAudio();
       const now = when ? Math.max(when, ctx.currentTime) : ctx.currentTime;
+      const fx = fxOf(toneObj);
 
       const attack = Math.max(0.005, Number(toneObj.attack));
       const decay = Math.max(0.1, Number(toneObj.decay));
       const partials = buildPartialsFromTone(toneObj);
+      if (fx.detune > 0) partials.push([1, 0.45, fx.detune]);
       const total = partials.reduce((sum, p) => sum + p[1], 0) || 1;
 
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, now);
       env.gain.linearRampToValueAtTime(velocity, now + attack);
       env.gain.exponentialRampToValueAtTime(0.0001, now + attack + decay);
-      env.connect(fxVoice(busKind, toneObj, undefined, freq));
+
+      const voiceDest = fxVoice(busKind, toneObj, undefined, freq);
+      const pan = connectWithSpread(ctx, env, voiceDest, freq, fx.spread);
+      triggerPluckTransient(ctx, pan || voiceDest, freq, velocity, fx.pluck, now);
 
       const stopTime = now + attack + decay + 0.05;
 
-      partials.forEach(([mult, level]) => {
+      partials.forEach(([mult, level, detuneCents]) => {
         const f = freq * mult;
         if (f > 18000) return;
         const osc = ctx.createOscillator();
         osc.type = 'sine';
         osc.frequency.value = f;
+        if (detuneCents) osc.detune.value = detuneCents;
 
         const g = ctx.createGain();
         g.gain.value = level / total;
@@ -2040,13 +2208,15 @@ function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = '
       const ctx = ensureAudio();
       const now = ctx.currentTime;
       const tone = state.tone;
-      const bus = fxVoice('notes', tone, undefined, midiToFreq(midi));   // this note's own drive stage (or the bus)
+      const fx = fxOf(tone);
+      const freq = midiToFreq(midi);
+      const bus = fxVoice('notes', tone, undefined, freq);   // this note's own drive stage (or the bus)
       const attack = Math.max(0.005, Number(tone.attack));
       const decay = Math.max(0.1, Number(tone.decay));
       const sus = Math.max(0.05, Math.min(1, state.noteSustainLevel));
       const partials = buildPartialsFromTone(tone);
+      if (fx.detune > 0) partials.push([1, 0.45, fx.detune]);
       const total = partials.reduce((sum, pt) => sum + pt[1], 0) || 1;
-      const freq = midiToFreq(midi);
 
       const body = ctx.createGain();   // whole-number harmonics: held
       const spark = ctx.createGain();  // shimmer partials: pluck decay
@@ -2056,16 +2226,19 @@ function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = '
       spark.gain.setValueAtTime(0.0001, now);
       spark.gain.linearRampToValueAtTime(velocity, now + attack);
       spark.gain.exponentialRampToValueAtTime(0.0001, now + attack + decay);
-      body.connect(bus);
-      spark.connect(bus);
+
+      const panB = connectWithSpread(ctx, body, bus, freq, fx.spread);
+      connectWithSpread(ctx, spark, bus, freq, fx.spread);
+      triggerPluckTransient(ctx, panB || bus, freq, velocity, fx.pluck, now);
 
       const oscs = [];
-      partials.forEach(([mult, level]) => {
+      partials.forEach(([mult, level, detuneCents]) => {
         const f = freq * mult;
         if (f > 18000) return;
         const osc = ctx.createOscillator();
         osc.type = 'sine';
         osc.frequency.value = f;
+        if (detuneCents) osc.detune.value = detuneCents;
         const g = ctx.createGain();
         g.gain.value = level / total;
         osc.connect(g);
@@ -2764,7 +2937,10 @@ function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = '
       const ctx = ensureAudio();
       const now = when ? Math.max(when, ctx.currentTime) : ctx.currentTime;
       const notes = getChordRows(fretId)[row].notes;
+      const fx = fxOf(state.chordTone);
       const tone = chordToneSettings(state.chordTone);
+      const detuneWeight = fx.detune > 0 ? 0.45 : 0;
+      const chordTotal = tone.total + detuneWeight;
       const wave = ctx.createPeriodicWave(tone.real, tone.imag);
       const level = CHORD_LEVEL_SUM / notes.length;
 
@@ -2775,28 +2951,43 @@ function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = '
 
       const slots = [];
       for (let i = 0; i < CHORD_SLOTS; i++) {
+        const f0 = midiToFreq(slotNotes(notes, i));
         const noteGain = ctx.createGain();
         noteGain.gain.value = i < notes.length ? level : 0;
-        noteGain.connect(fxVoice('chords', state.chordTone, out, midiToFreq(slotNotes(notes, i))));   // each chord note gets its own drive stage
-        const f0 = midiToFreq(slotNotes(notes, i));
+        const voiceDest = fxVoice('chords', state.chordTone, out, f0);
+        const pan = connectWithSpread(ctx, noteGain, voiceDest, f0, fx.spread);
+        if (i < notes.length) triggerPluckTransient(ctx, pan || voiceDest, f0, level * 0.45, fx.pluck, now);
         const oscs = [];
 
         const main = ctx.createOscillator();
         main.setPeriodicWave(wave);
         main.frequency.value = f0;
         const mainGain = ctx.createGain();
-        mainGain.gain.value = tone.hSum / tone.total;
+        mainGain.gain.value = tone.hSum / chordTotal;
         main.connect(mainGain);
         mainGain.connect(noteGain);
         main.start(now);
         oscs.push({ osc: main, mult: 1 });
+
+        if (fx.detune > 0) {
+          const detOsc = ctx.createOscillator();
+          detOsc.type = 'sine';
+          detOsc.frequency.value = f0;
+          detOsc.detune.value = fx.detune;
+          const detGain = ctx.createGain();
+          detGain.gain.value = detuneWeight / chordTotal;
+          detOsc.connect(detGain);
+          detGain.connect(noteGain);
+          detOsc.start(now);
+          oscs.push({ osc: detOsc, mult: 1 });
+        }
 
         tone.extras.forEach(([mult, lvl]) => {
           const osc = ctx.createOscillator();
           osc.type = 'sine';
           osc.frequency.value = Math.min(18000, f0 * mult);
           const g = ctx.createGain();
-          g.gain.value = lvl / tone.total;
+          g.gain.value = lvl / chordTotal;
           osc.connect(g);
           g.connect(noteGain);
           osc.start(now);
@@ -4099,9 +4290,10 @@ function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = '
       wctx.fillText('Wave shape', leftX, 15);
       wctx.fillText('Volume envelope (5 s)', rightX, 15);
 
-      const partials = buildPartialsFromTone(draftTone);
-      const N = 360, cycles = 2;
       const fxd = fxOf(draftTone);   // the wave preview shows the distorted shape
+      const partials = buildPartialsFromTone(draftTone);
+      if (fxd.detune > 0) partials.push([Math.pow(2, fxd.detune / 1200), 0.45]);
+      const N = 360, cycles = 2;
       const samples = [];
       let peak = 0;
       for (let i = 0; i <= N; i++) {
@@ -4139,10 +4331,15 @@ function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = '
 
       const attack = Math.max(0.005, Number(draftTone.attack));
       const decay = Number(draftTone.decay);
+      const pluckSpike = (fxd.pluck / 100) * 0.45;
       const T = 5;
-      const env = t => t < attack ? t / attack
-                     : t < attack + decay ? Math.pow(0.0001, (t - attack) / decay)
-                     : 0;
+      const env = t => {
+        const bodyEnv = t < attack ? t / attack
+                      : t < attack + decay ? Math.pow(0.0001, (t - attack) / decay)
+                      : 0;
+        const transient = (pluckSpike > 0 && t < 0.09) ? pluckSpike * (1 - t / 0.09) : 0;
+        return Math.min(1.15, bodyEnv + transient);
+      };
       const M = 260;
       wctx.strokeStyle = '#334155';
       wctx.lineWidth = 1;
@@ -4234,19 +4431,53 @@ function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = '
 
     // Build 12-note test keyboard inside Sine Shaper
     const shaperKeysBox = document.getElementById('shaper-keys');
-    SHAPER_NOTE_NAMES.forEach((name, idx) => {
+    // ---------------------------------------------------------
+    // ONE-HANDED KEY BINDINGS for the test keys (left hand; physical key positions, so any keyboard layout works).
+    // Laid out by scale degree so common shapes sit under the fingers:
+    //   1 3 5 7  =  C E G B   =  A W E F    (a 7th chord is four neighbouring keys)
+    //   2 4 6 8  =  D F A C'  =  Z S D V
+    // Sharps (C# D# F# G# A#) are on Q 2 3 R T. To remap anything, just change the key code in this table.
+    // Index = semitones above C; the last entry is the C an octave higher.
+    // ---------------------------------------------------------
+    const SHAPER_KEY_BINDS = [
+      ['KeyA', 'A'],   //  0  C
+      ['KeyQ', 'Q'],   //  1  C#
+      ['KeyZ', 'Z'],   //  2  D
+      ['Digit2', '2'], //  3  D#
+      ['KeyW', 'W'],   //  4  E
+      ['KeyS', 'S'],   //  5  F
+      ['Digit3', '3'], //  6  F#
+      ['KeyE', 'E'],   //  7  G
+      ['KeyR', 'R'],   //  8  G#
+      ['KeyD', 'D'],   //  9  A
+      ['KeyT', 'T'],   // 10  A#
+      ['KeyF', 'F'],   // 11  B
+      ['KeyV', 'V']    // 12  C, one octave up
+    ];
+    const SHAPER_KEY_NAMES = [...SHAPER_NOTE_NAMES, "C'"];
+    const shaperKeyEls = [];
+    function triggerShaperKey(idx) {
+      const midi = 12 * (shaperOctave + 1) + idx;
+      playFrequencyWithTone(midiToFreq(midi), draftTone, 0.85, undefined, 'preview');
+    }
+    SHAPER_KEY_NAMES.forEach((name, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 's-key' + (name.includes('#') ? ' sharp' : '');
-      btn.textContent = name;
+      const bind = document.createElement('span');
+      bind.className = 's-bind';
+      bind.textContent = '(' + SHAPER_KEY_BINDS[idx][1] + ')';
+      const label = document.createElement('span');
+      label.textContent = name;
+      btn.append(bind, label);
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        const midi = 12 * (shaperOctave + 1) + idx;
-        playFrequencyWithTone(midiToFreq(midi), draftTone, 0.85, undefined, 'preview');
+        triggerShaperKey(idx);
         btn.classList.add('down');
         setTimeout(() => btn.classList.remove('down'), 150);
       });
       shaperKeysBox.appendChild(btn);
+      shaperKeyEls.push(btn);
     });
 
     const shaperOctLabel = document.getElementById('shaper-oct-label');
@@ -4256,6 +4487,45 @@ function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = '
     }
     document.getElementById('shaper-oct-down').addEventListener('click', () => setShaperOctave(shaperOctave - 1));
     document.getElementById('shaper-oct-up').addEventListener('click', () => setShaperOctave(shaperOctave + 1));
+
+    // Play the test keys from the computer keyboard (several at once = a chord). Only while the Shaper is open.
+    // "keys down" shows how many key presses the browser actually receives at once: if you hold 4 keys and it
+    // says 2, your keyboard hardware is dropping them (key rollover), not the app.
+    const SHAPER_CODE_TO_IDX = {};
+    SHAPER_KEY_BINDS.forEach(([code], idx) => { SHAPER_CODE_TO_IDX[code] = idx; });
+    const shaperHeldOut = document.getElementById('shaper-held');
+    const shaperHeld = new Set();
+    function showShaperHeld() { shaperHeldOut.textContent = 'keys down: ' + shaperHeld.size; }
+    const isShaperKey = (code) => Object.prototype.hasOwnProperty.call(SHAPER_CODE_TO_IDX, code);
+    window.addEventListener('keydown', (e) => {
+      if (!shaperModal.classList.contains('open')) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const t = e.target;
+      if (t && (/^(TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || (t.tagName === 'INPUT' && t.type !== 'range'))) return;
+      if (isShaperKey(e.code)) {
+        e.preventDefault();
+        if (e.repeat) return;
+        const idx = SHAPER_CODE_TO_IDX[e.code];
+        shaperHeld.add(e.code);
+        showShaperHeld();
+        triggerShaperKey(idx);
+        shaperKeyEls[idx].classList.add('down');
+      } else if (e.code === 'KeyX' || e.code === 'KeyC') {
+        e.preventDefault();
+        if (!e.repeat) setShaperOctave(shaperOctave + (e.code === 'KeyC' ? 1 : -1));
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (!isShaperKey(e.code)) return;
+      shaperHeld.delete(e.code);
+      showShaperHeld();
+      shaperKeyEls[SHAPER_CODE_TO_IDX[e.code]].classList.remove('down');
+    });
+    window.addEventListener('blur', () => {
+      shaperHeld.clear();
+      showShaperHeld();
+      shaperKeyEls.forEach(b => b.classList.remove('down'));
+    });
 
     // Shaper presets
     document.querySelectorAll('[data-shaper-preset]').forEach(btn => {
@@ -4308,6 +4578,122 @@ function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = '
         shaperModal.classList.remove('open');
         openOptionsModal();
       }
+    });
+
+    // =========================================================
+    // 6a-2. SLIDER "?" HELP BUTTONS & MODAL POPUP
+    // =========================================================
+    const SLIDER_DESCRIPTIONS = {
+      's-attack': 'Controls how quickly each note or chord swells from silence up to its peak volume. Short values feel snappy and plucked; longer values swell softly like a pad or bowed wind.',
+      's-decay': 'Sets how long a plucked note or overtone tail fades out after reaching peak level. For sustained held notes, this also sets how long a note rings out after you lift your finger.',
+      's-harmonics': 'Adds whole-number sine overtones (2x, 3x, 4x... up to 12x) above the fundamental pitch, moving from a pure sine wave toward warmer, richer, or brighter harmonic textures.',
+      's-shimmer': 'Blends inharmonic bell-like partials and a subtle micro-detuned layer for metallic sparkle, air, and chime character.',
+      's-pluck': 'Adds a brief, pitch-tracked attack transient right at the start of a note or chord so string plucks and strikes cut cleanly through a mix.',
+      's-drive': 'Increases input gain into the selected distortion curve for extra grit, saturation, or harmonic crunch while automatically compensating output level.',
+      's-mix': 'Crossfades between the clean signal (0%) and the distorted signal (100%), letting you layer grit underneath a clear core tone.',
+      's-cut': 'Shapes brightness with a low-pass filter—lower values roll off high frequencies for a darker, rounder tone; higher values keep the top end open.',
+      's-chorus': 'Blends two subtly modulated short delays to thicken single voices and chords with gentle stereo width and movement.',
+      's-trem': 'Modulates overall volume up and down rhythmically using a low-frequency oscillator.',
+      's-trem-rate': 'Sets the speed of the tremolo pulse, from slow, lazy swells (0.5 Hz) up to fast flutter (9 Hz).',
+      's-detune': 'Adds a second fundamental oscillator detuned up to +50 cents for natural chorus beating and wider harmonic thickness.',
+      's-spread': 'Pans notes across the stereo field based on pitch relative to middle C, giving chords and arpeggios more room from left to right.',
+      's-echo': 'Sets the wet level of the tempo-free feedback delay echo.',
+      's-echo-time': 'Adjusts the delay gap between echo repeats from tight slapback (60 ms) up to spacious echoes (840 ms).',
+      's-echo-fb': 'Controls how many times echoes repeat and circulate before fading out.',
+      's-reverb': 'Blends in algorithmic room reflections to place your sound in a natural space.',
+      's-reverb-size': 'Adjusts the decay length of the reverb tail from a small room (0.5 s) to a large hall (4.0 s).'
+    };
+
+    const sliderHelpModal = document.getElementById('slider-help-modal');
+    const sliderHelpTitle = document.getElementById('slider-help-title');
+    const sliderHelpText = document.getElementById('slider-help-text');
+    const closeSliderHelpBtn = document.getElementById('close-slider-help-btn');
+
+    function openSliderHelp(sliderId, titleText) {
+      sliderHelpTitle.textContent = titleText || 'Slider Info';
+      sliderHelpText.textContent = SLIDER_DESCRIPTIONS[sliderId] || 'Adjusts this parameter of the active tone.';
+      sliderHelpModal.classList.add('open');
+    }
+
+    function closeSliderHelp() {
+      sliderHelpModal.classList.remove('open');
+    }
+
+    closeSliderHelpBtn.addEventListener('click', closeSliderHelp);
+
+    shaperModal.querySelectorAll('.s-slider-row').forEach(row => {
+      const input = row.querySelector('input[type="range"]');
+      const head = row.querySelector('.s-slider-head');
+      const label = head ? head.querySelector('label') : null;
+      if (!input || !head || !label) return;
+
+      const wrap = document.createElement('span');
+      wrap.className = 's-label-wrap';
+      label.parentNode.insertBefore(wrap, label);
+      wrap.appendChild(label);
+
+      const qBtn = document.createElement('button');
+      qBtn.type = 'button';
+      qBtn.className = 's-help-btn';
+      qBtn.textContent = '?';
+      const labelText = label.textContent.trim();
+      qBtn.setAttribute('aria-label', `About ${labelText}`);
+      wrap.appendChild(qBtn);
+
+      let activePointerId = null;
+      let armed = false;
+
+      function isInsideBtn(clientX, clientY) {
+        const rect = qBtn.getBoundingClientRect();
+        return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+      }
+
+      function disarm() {
+        armed = false;
+        qBtn.classList.remove('armed');
+      }
+
+      qBtn.addEventListener('pointerdown', (e) => {
+        if (sliderHelpModal.classList.contains('open')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        activePointerId = e.pointerId;
+        armed = true;
+        qBtn.classList.add('armed');
+        try { qBtn.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      qBtn.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== activePointerId || !armed) return;
+        if (!isInsideBtn(e.clientX, e.clientY)) {
+          disarm();
+        }
+      });
+
+      qBtn.addEventListener('pointerup', (e) => {
+        if (e.pointerId !== activePointerId) return;
+        const shouldOpen = armed && isInsideBtn(e.clientX, e.clientY);
+        activePointerId = null;
+        disarm();
+        try { qBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+        if (shouldOpen) {
+          openSliderHelp(input.id, labelText);
+        }
+      });
+
+      qBtn.addEventListener('pointercancel', (e) => {
+        if (e.pointerId !== activePointerId) return;
+        activePointerId = null;
+        disarm();
+      });
+
+      qBtn.addEventListener('keydown', (e) => {
+        if (sliderHelpModal.classList.contains('open')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openSliderHelp(input.id, labelText);
+        }
+      });
     });
 
     // =========================================================
