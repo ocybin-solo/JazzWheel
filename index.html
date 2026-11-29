@@ -787,6 +787,13 @@
               <button class="pill-btn" data-tone="flute" type="button">Flute</button>
               <button class="pill-btn" data-tone="piano" type="button">Piano</button>
               <button class="pill-btn" data-tone="bell" type="button">Glass Bell</button>
+              <button class="pill-btn" data-tone="crunch" type="button">Crunch</button>
+              <button class="pill-btn" data-tone="heavy" type="button">Heavy Dist</button>
+              <button class="pill-btn" data-tone="fuzz" type="button">Fuzz</button>
+              <button class="pill-btn" data-tone="fold" type="button">Wavefold</button>
+              <button class="pill-btn" data-tone="dream" type="button">Dream Pad</button>
+              <button class="pill-btn" data-tone="echo" type="button">Echo Pluck</button>
+              <button class="pill-btn" data-tone="wobble" type="button">Wobble Keys</button>
               <button class="pill-btn" data-tone="custom" id="custom-tone-pill" type="button">Custom Tone</button>
             </div>
             <p id="active-tone-summary" class="hint-text"></p>
@@ -809,7 +816,7 @@
 
           <div class="opt-group">
             <div class="opt-group-title">Sine Shaper Studio</div>
-            <p class="hint-text">Shape attack, decay, harmonics, and overtone shimmer with a live wave preview and 12-note test keyboard.</p>
+            <p class="hint-text">Shape attack, decay, harmonics, and overtone shimmer, then add Drive (overdrive, distortion, fuzz, fold), a clean/distorted Blend, a Tone filter, Chorus, Tremolo, Echo and Reverb, with a live wave preview and 12-note test keyboard.</p>
             <div class="pill-row">
               <button id="open-shaper-btn" class="pill-btn accent" type="button">🎛 Open Sine Shaper</button>
             </div>
@@ -1036,12 +1043,120 @@
             </div>
           </div>
 
+          <div class="zone-label">Distortion</div>
+          <div class="pill-row" id="s-drive-type-row">
+            <button class="pill-btn" data-drive-type="soft" type="button">Overdrive</button>
+            <button class="pill-btn" data-drive-type="hard" type="button">Distortion</button>
+            <button class="pill-btn" data-drive-type="fuzz" type="button">Fuzz</button>
+            <button class="pill-btn" data-drive-type="fold" type="button">Fold</button>
+          </div>
+          <div class="pill-row" id="s-drive-mode-row">
+            <button class="pill-btn" data-drive-mode="note" type="button">Each note (clear chords)</button>
+            <button class="pill-btn" data-drive-mode="mix" type="button">Whole mix (thick, smeary)</button>
+          </div>
+          <p class="hint-text" style="font-size:11px;"><strong>Each note</strong> distorts every note on its own, so chords keep their harmony, and Tone follows each note's pitch. <strong>Whole mix</strong> distorts everything together: crunchier, but notes smear into each other. <strong>Blend</strong> mixes some clean sound back in.</p>
+          <div class="shaper-sliders">
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-drive">Drive</label>
+                <output id="s-drive-val"></output>
+              </div>
+              <input type="range" id="s-drive" min="0" max="100" step="1" value="0">
+            </div>
+
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-mix">Blend (clean &harr; distorted)</label>
+                <output id="s-mix-val"></output>
+              </div>
+              <input type="range" id="s-mix" min="0" max="100" step="1" value="100">
+            </div>
+
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-cut">Tone (dark &harr; bright)</label>
+                <output id="s-cut-val"></output>
+              </div>
+              <input type="range" id="s-cut" min="0" max="100" step="1" value="100">
+            </div>
+          </div>
+
+                    <div class="zone-label">Movement</div>
+          <div class="shaper-sliders">
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-chorus">Chorus</label>
+                <output id="s-chorus-val"></output>
+              </div>
+              <input type="range" id="s-chorus" min="0" max="100" step="1" value="0">
+            </div>
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-trem">Tremolo</label>
+                <output id="s-trem-val"></output>
+              </div>
+              <input type="range" id="s-trem" min="0" max="100" step="1" value="0">
+            </div>
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-trem-rate">Tremolo speed</label>
+                <output id="s-trem-rate-val"></output>
+              </div>
+              <input type="range" id="s-trem-rate" min="0" max="100" step="1" value="0">
+            </div>
+          </div>
+          <div class="zone-label">Space</div>
+          <div class="shaper-sliders">
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-echo">Echo</label>
+                <output id="s-echo-val"></output>
+              </div>
+              <input type="range" id="s-echo" min="0" max="100" step="1" value="0">
+            </div>
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-echo-time">Echo time</label>
+                <output id="s-echo-time-val"></output>
+              </div>
+              <input type="range" id="s-echo-time" min="0" max="100" step="1" value="0">
+            </div>
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-echo-fb">Echo repeats</label>
+                <output id="s-echo-fb-val"></output>
+              </div>
+              <input type="range" id="s-echo-fb" min="0" max="100" step="1" value="0">
+            </div>
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-reverb">Reverb</label>
+                <output id="s-reverb-val"></output>
+              </div>
+              <input type="range" id="s-reverb" min="0" max="100" step="1" value="0">
+            </div>
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="s-reverb-size">Reverb size</label>
+                <output id="s-reverb-size-val"></output>
+              </div>
+              <input type="range" id="s-reverb-size" min="0" max="100" step="1" value="0">
+            </div>
+          </div>
+
           <div class="pill-row" style="margin-top:4px;">
             <button class="pill-btn" data-shaper-preset="harp" type="button">Warm Harp</button>
             <button class="pill-btn" data-shaper-preset="sine" type="button">Sine</button>
             <button class="pill-btn" data-shaper-preset="flute" type="button">Flute</button>
             <button class="pill-btn" data-shaper-preset="piano" type="button">Piano</button>
             <button class="pill-btn" data-shaper-preset="bell" type="button">Bell</button>
+            <button class="pill-btn" data-shaper-preset="crunch" type="button">Crunch</button>
+            <button class="pill-btn" data-shaper-preset="heavy" type="button">Heavy</button>
+            <button class="pill-btn" data-shaper-preset="fuzz" type="button">Fuzz</button>
+            <button class="pill-btn" data-shaper-preset="fold" type="button">Wavefold</button>
+            <button class="pill-btn" data-shaper-preset="dream" type="button">Dream Pad</button>
+            <button class="pill-btn" data-shaper-preset="echo" type="button">Echo Pluck</button>
+            <button class="pill-btn" data-shaper-preset="wobble" type="button">Wobble Keys</button>
           </div>
         </div>
       </div>
@@ -1211,7 +1326,16 @@
       sine:  { name: 'Pure Sine', attack: 0.01,  decay: 1.0, harmonics: 1, shimmer: 0  },
       flute: { name: 'Flute',     attack: 0.08,  decay: 1.2, harmonics: 3, shimmer: 5  },
       piano: { name: 'Piano',     attack: 0.005, decay: 1.8, harmonics: 8, shimmer: 10 },
-      bell:  { name: 'Glass Bell',attack: 0.005, decay: 3.5, harmonics: 2, shimmer: 80 }
+      bell:  { name: 'Glass Bell',attack: 0.005, decay: 3.5, harmonics: 2, shimmer: 80 },
+      // drive / driveType / driveMode / mix (Blend) / cut (Tone) are optional: a preset without them is clean
+      crunch: { name: 'Crunch',     attack: 0.005, decay: 1.4, harmonics: 6, shimmer: 0,  drive: 30, driveType: 'soft', driveMode: 'note', mix: 100, cut: 75 },
+      heavy:  { name: 'Heavy Dist', attack: 0.005, decay: 2.2, harmonics: 9, shimmer: 0,  drive: 75, driveType: 'hard', driveMode: 'note', mix: 100, cut: 55 },
+      fuzz:   { name: 'Fuzz',       attack: 0.008, decay: 2.0, harmonics: 5, shimmer: 0,  drive: 70, driveType: 'fuzz', driveMode: 'note', mix: 100, cut: 50 },
+      fold:   { name: 'Wavefold',   attack: 0.005, decay: 1.8, harmonics: 2, shimmer: 12, drive: 55, driveType: 'fold', driveMode: 'note', mix: 100, cut: 70 },
+      // Movement / Space knobs: chorus, trem, tremRate, echo, echoTime, echoFb, reverb, reverbSize (0-100)
+      dream:  { name: 'Dream Pad',  attack: 0.12,  decay: 2.6, harmonics: 4, shimmer: 6,  chorus: 60, reverb: 55, reverbSize: 65 },
+      echo:   { name: 'Echo Pluck', attack: 0.008, decay: 1.3, harmonics: 4, shimmer: 5,  echo: 40, echoTime: 40, echoFb: 45, reverb: 15, reverbSize: 35 },
+      wobble: { name: 'Wobble Keys',attack: 0.01,  decay: 1.6, harmonics: 5, shimmer: 8,  trem: 60, tremRate: 45, chorus: 25 }
     };
 
     // Display preferences (Options > Display); remembered on this device
@@ -1496,7 +1620,374 @@
       return partials;
     }
 
-    function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when) {
+        // ---------------------------------------------------------
+    // FX BUSES: each tone (notes / chords) gets a small effects chain that its voices plug into
+    // instead of going straight to the master:
+    //   [drive stage] -> low cut -> DC block -> 2x low-pass (Tone) -> level match -> master
+    // The drive stage (pre-gain -> wave shaper, blended with the clean signal) can sit in two places:
+    //   "Each note": every note gets its own stage BEFORE the notes are added together. Notes can't smear
+    //                into each other, so chords keep their harmony.
+    //   "Whole mix": one stage for everything. Thicker and crunchier, but the notes intermodulate,
+    //                which turns chords into clangy industrial noise at high Drive.
+    // After the Tone filter the signal runs through Movement and Space (all optional, all zero = bypassed):
+    //   chorus -> tremolo -> [dry + echo + reverb] -> master
+    // Drive 0, Tone 100 and every effect at 0 are (almost) exactly the old dry path, so old presets are unchanged.
+    // ---------------------------------------------------------
+    const FX_TYPES = ['soft', 'hard', 'fuzz', 'fold'];
+    const FX_LABELS = { soft: 'Overdrive', hard: 'Distortion', fuzz: 'Fuzz', fold: 'Fold' };
+    const FX_CURVE_N = 1025;   // curve resolution (odd, so the centre point is exactly 0)
+    const FX_REF_LEVEL = 0.4;  // typical signal level, used to keep loudness steady as Drive rises
+    const fxBuses = {};
+    // Movement + Space knobs: tone field -> slider id (a tone without them just has them at their defaults)
+    const FX_TAIL = {
+      chorus: 's-chorus', trem: 's-trem', tremRate: 's-trem-rate',
+      echo: 's-echo', echoTime: 's-echo-time', echoFb: 's-echo-fb',
+      reverb: 's-reverb', reverbSize: 's-reverb-size'
+    };
+    const FX_TAIL_DEFAULT = { chorus: 0, trem: 0, tremRate: 40, echo: 0, echoTime: 35, echoFb: 35, reverb: 0, reverbSize: 50 };
+    function fxTailLabel(key, v) {
+      v = Number(v);
+      if (key === 'echoTime') return Math.round(60 * Math.pow(14, v / 100)) + ' ms';
+      if (key === 'tremRate') return (0.5 * Math.pow(18, v / 100)).toFixed(1) + ' Hz';
+      if (key === 'reverbSize') return (0.5 * Math.pow(8, v / 100)).toFixed(1) + ' s';
+      return v + '%';
+    }
+    const fxProfileCache = {};
+
+    function fxOf(tone) {
+      const t = tone || {};
+      const num = (v, dflt, lo, hi) => {
+        const n = (v === undefined || v === null || v === '') ? dflt : Number(v);
+        return Math.max(lo, Math.min(hi, isNaN(n) ? dflt : n));
+      };
+      const fx = {
+        drive: num(t.drive, 0, 0, 100),
+        type: FX_TYPES.includes(t.driveType) ? t.driveType : 'soft',
+        cut: num(t.cut, 100, 0, 100),
+        mix: num(t.mix, 100, 0, 100),                       // blend: 0 = clean only, 100 = distorted only
+        mode: t.driveMode === 'mix' ? 'mix' : 'note',       // where the drive stage sits (see above)
+        harm: Math.round(num(t.harmonics, 3, 1, 12))        // only used to estimate how much the Tone filter takes off
+      };
+      Object.keys(FX_TAIL_DEFAULT).forEach(k => { fx[k] = num(t[k], FX_TAIL_DEFAULT[k], 0, 100); });
+      return fx;
+    }
+
+    // The four distortion shapes, defined over -1..1
+    function fxShape(type, x) {
+      switch (type) {
+        case 'hard': return Math.max(-1, Math.min(1, x * 2.2));                       // flat-topped clip
+        case 'fuzz': return x >= 0 ? Math.tanh(6 * x) : 0.75 * Math.tanh(3 * x) / Math.tanh(3); // lopsided: gritty even harmonics
+        case 'fold': return Math.sin(x * 1.5 * Math.PI);                              // wave folder: loud peaks fold back down
+        default:     return Math.tanh(3 * x) / Math.tanh(3);                          // smooth tube-style saturation
+      }
+    }
+
+    function fxLookup(curve, x) {
+      x = Math.max(-1, Math.min(1, x));
+      const p = (x + 1) / 2 * (FX_CURVE_N - 1);
+      const i = Math.floor(p);
+      if (i >= FX_CURVE_N - 1) return curve[FX_CURVE_N - 1];
+      const f = p - i;
+      return curve[i] * (1 - f) + curve[i + 1] * f;
+    }
+
+    // Everything the audio chain and the wave preview need for one type + drive amount (cached)
+    function fxProfile(fx) {
+      const key = fx.type + '|' + fx.drive;
+      if (fxProfileCache[key]) return fxProfileCache[key];
+      const d = fx.drive / 100;
+      const pre = fx.type === 'fold' ? 1 + 2.5 * d
+                : fx.type === 'fuzz' ? 1 + 12 * Math.pow(d, 1.6)
+                : 1 + 9 * Math.pow(d, 1.6);
+      const curve = new Float32Array(FX_CURVE_N);
+      for (let i = 0; i < FX_CURVE_N; i++) curve[i] = fxShape(fx.type, (i / (FX_CURVE_N - 1)) * 2 - 1);
+      // Loudness match: run a reference sine through and turn the output down by however much louder it got
+      const M = 256;
+      let sum = 0;
+      for (let i = 0; i < M; i++) {
+        const y = fxLookup(curve, FX_REF_LEVEL * pre * Math.sin(2 * Math.PI * i / M));
+        sum += y * y;
+      }
+      const rmsOut = Math.sqrt(sum / M) || 1;
+      const trim = Math.max(0.1, Math.min(1.5, (FX_REF_LEVEL / Math.SQRT2) / rmsOut));
+      return (fxProfileCache[key] = { pre, curve, trim });
+    }
+
+    function fxCutHz(cut) {   // Tone knob 0..100 -> 800 Hz .. 16 kHz (exponential)
+      return 800 * Math.pow(20, cut / 100);
+    }
+
+    // The Tone filter takes away volume as well as brightness. Estimate how much it removes from a typical
+    // note (a stack of harmonics, tried at four pitches) and give that back, so the slider changes the
+    // colour of the sound and not just how loud it is.
+    function fxFilterMakeup(fx) {
+      const hz = fxCutHz(fx.cut);
+      const N = fx.drive > 0 ? 16 : fx.harm;     // distorted notes are rich in harmonics
+      const pitches = [160, 320, 640, 1280];
+      let logSum = 0;
+      pitches.forEach(f0 => {
+        let before = 0, after = 0;
+        for (let n = 1; n <= N; n++) {
+          const a = 1 / n;
+          const r = 1 / (1 + Math.pow(f0 * n / hz, 4));   // power response of one 2nd-order low-pass
+          before += a * a;
+          after += a * a * r * r;                         // two of them in a row
+        }
+        logSum += Math.log(Math.sqrt(before / Math.max(after, 1e-9)));
+      });
+      return Math.max(1, Math.min(4, Math.exp(logSum / pitches.length)));
+    }
+
+    // "Each note" mode: the Tone filter FOLLOWS THE NOTE'S PITCH (cutoff = pitch x K), so dark is always dark
+    // relative to that note and low and high notes keep a steady volume and character.
+    function fxTrackK(cut) { return 1.8 * Math.pow(30, cut / 100); }      // 1.8x the pitch (dull) .. ~54x (open)
+
+    function fxTrackedMakeup(fx) {   // gives back the energy the filter removed; independent of pitch
+      const K = fxTrackK(fx.cut);
+      const N = fx.drive > 0 ? 16 : fx.harm;
+      let before = 0, after = 0;
+      for (let n = 1; n <= N; n++) {
+        const a = 1 / n;
+        const r = 1 / (1 + Math.pow(n / K, 4));
+        before += a * a;
+        after += a * a * r * r;
+      }
+      return Math.max(1, Math.min(4, Math.sqrt(before / Math.max(after, 1e-9))));
+    }
+
+    // Drive stage: input -> pre-gain -> shaper -> wet gain -> dest, plus input -> dry gain -> dest
+    function buildDriveStage(ctx, dest, track) {
+      const vin = ctx.createGain();
+      const pre = ctx.createGain();
+      const shaper = ctx.createWaveShaper();
+      const wet = ctx.createGain();
+      const dry = ctx.createGain();
+      let out = dest;
+      if (track) {   // per-note Tone filter: makeup gain -> 2x low-pass -> dest
+        const join = ctx.createGain();
+        join.gain.value = track.makeup;
+        const lp1 = ctx.createBiquadFilter();
+        const lp2 = ctx.createBiquadFilter();
+        [lp1, lp2].forEach(f => { f.type = 'lowpass'; f.frequency.value = track.hz; f.Q.value = -3.01; });
+        join.connect(lp1); lp1.connect(lp2); lp2.connect(dest);
+        out = join;
+      }
+      vin.connect(pre); pre.connect(shaper); shaper.connect(wet); wet.connect(out);
+      vin.connect(dry); dry.connect(out);
+      return { vin, pre, shaper, wet, dry };
+    }
+
+    // fx = null (or drive 0) means "bypass": straight through
+    function setDriveStage(st, fx, oversample, smooth) {
+      const t = audioCtx.currentTime;
+      const set = (param, v) => { if (smooth) param.setTargetAtTime(v, t, 0.02); else param.value = v; };
+      if (fx && fx.drive > 0) {
+        const prof = fxProfile(fx);
+        const m = fx.mix / 100;
+        st.shaper.curve = prof.curve;
+        st.shaper.oversample = oversample;
+        set(st.pre.gain, prof.pre);
+        set(st.wet.gain, prof.trim * m);
+        set(st.dry.gain, 1 - m);
+      } else {
+        st.shaper.curve = null;          // no curve = signal passes straight through
+        st.shaper.oversample = 'none';
+        set(st.pre.gain, 1);
+        set(st.wet.gain, 1);
+        set(st.dry.gain, 0);
+      }
+    }
+
+    // Reverb room: generated noise that fades out (-60 dB at the end) and gets darker as it goes, like a real space
+    const fxIRCache = {};
+    function fxReverbSecs(size) { return 0.5 * Math.pow(8, size / 100); }   // 0.5 s .. 4 s
+    function fxImpulse(ctx, secs) {
+      const key = secs.toFixed(2);
+      if (fxIRCache[key]) return fxIRCache[key];
+      const len = Math.max(64, Math.floor(ctx.sampleRate * secs));
+      const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      const fade = Math.min(len, Math.floor(ctx.sampleRate * 0.004));   // 4 ms fade-in so it never clicks
+      for (let c = 0; c < 2; c++) {
+        const d = buf.getChannelData(c);
+        let lp = 0;
+        for (let i = 0; i < len; i++) {
+          const t = i / len;
+          lp += ((Math.random() * 2 - 1) - lp) * (0.9 - 0.78 * t);
+          d[i] = lp * Math.exp(-6.9 * t) * (i < fade ? i / fade : 1);
+        }
+      }
+      return (fxIRCache[key] = buf);
+    }
+
+    // Movement + Space: chorus -> tremolo -> dry + echo + reverb -> dest. Everything starts silent / bypassed.
+    function buildFxTail(ctx, input, dest) {
+      const gain = (v) => { const n = ctx.createGain(); n.gain.value = v; return n; };
+      const lfo = (hz) => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = hz; o.start(); return o; };
+
+      // chorus: two short delays, each slowly wobbled by its own LFO, blended under the dry signal
+      const chOut = gain(1);
+      input.connect(chOut);
+      const chorusWets = [[0.017, 0.55, 0.0028], [0.025, 0.73, 0.0033]].map(([base, hz, depth]) => {
+        const d = ctx.createDelay(0.05);
+        d.delayTime.value = base;
+        const wet = gain(0);
+        const o = lfo(hz);
+        const og = gain(depth);
+        input.connect(d); d.connect(wet); wet.connect(chOut);
+        o.connect(og); og.connect(d.delayTime);
+        return wet;
+      });
+
+      // tremolo: an LFO swings the volume between (1 - depth) and 1
+      const trem = gain(1);
+      const tremLfo = lfo(2);
+      const tremDepth = gain(0);
+      chOut.connect(trem);
+      tremLfo.connect(tremDepth); tremDepth.connect(trem.gain);
+      trem.connect(dest);                                  // the dry signal
+
+      // echo: delay with a darkening feedback loop
+      const echoDelay = ctx.createDelay(1.5);
+      echoDelay.delayTime.value = 0.25;
+      const echoFb = gain(0);
+      const echoDamp = ctx.createBiquadFilter();
+      echoDamp.type = 'lowpass'; echoDamp.frequency.value = 3500; echoDamp.Q.value = -3.01;
+      const echoWet = gain(0);
+      trem.connect(echoDelay); echoDelay.connect(echoDamp);
+      echoDamp.connect(echoFb); echoFb.connect(echoDelay);
+      echoDamp.connect(echoWet); echoWet.connect(dest);
+
+      // reverb: only plugged in while Reverb > 0, so it costs nothing when it is off
+      const revSend = gain(1);
+      const conv = ctx.createConvolver();
+      const revWet = gain(0);
+      trem.connect(revSend);
+      conv.connect(revWet); revWet.connect(dest);
+
+      return { chorusWets, trem, tremLfo, tremDepth, echoDelay, echoFb, echoWet, revSend, conv, revWet, secs: null, revLinked: false };
+    }
+
+    function applyFxTail(tl, fx, set) {
+      const amt = fx.chorus / 100;
+      tl.chorusWets.forEach(w => set(w.gain, 0.7 * amt));
+      const td = fx.trem / 100;
+      set(tl.trem.gain, 1 - td * 0.5);
+      set(tl.tremDepth.gain, td * 0.5);
+      set(tl.tremLfo.frequency, 0.5 * Math.pow(18, fx.tremRate / 100));
+      set(tl.echoDelay.delayTime, 0.06 * Math.pow(14, fx.echoTime / 100));
+      set(tl.echoFb.gain, fx.echoFb / 100 * 0.85);
+      set(tl.echoWet.gain, fx.echo / 100 * 0.8);
+      if (fx.reverb > 0) {
+        const secs = fxReverbSecs(fx.reverbSize);
+        if (tl.secs !== secs) { tl.conv.buffer = fxImpulse(audioCtx, secs); tl.secs = secs; }
+        if (!tl.revLinked) { tl.revSend.connect(tl.conv); tl.revLinked = true; }
+        set(tl.revWet.gain, fx.reverb / 100);
+      } else {
+        set(tl.revWet.gain, 0);
+        if (tl.revLinked) { try { tl.revSend.disconnect(tl.conv); } catch (_) {} tl.revLinked = false; }
+      }
+    }
+
+    function buildFxBus(ctx) {
+      const mk = (type, freq, q) => {
+        const f = ctx.createBiquadFilter();
+        f.type = type; f.frequency.value = freq; f.Q.value = q;
+        return f;
+      };
+      const hp = mk('highpass', 10, -3.01);      // tightens the low end (when driven)
+      const dc = mk('highpass', 20, -3.01);      // removes any DC offset the lopsided shapes create
+      const lp1 = mk('lowpass', 16000, -3.01);
+      const lp2 = mk('lowpass', 16000, -3.01);   // two in a row = steeper roll-off, takes the fizz off
+      const makeup = ctx.createGain();
+      const stage = buildDriveStage(ctx, dc);    // the shared ("Whole mix") drive stage
+      hp.connect(stage.vin);
+      dc.connect(lp1); lp1.connect(lp2); lp2.connect(makeup);
+      const tail = buildFxTail(ctx, makeup, masterGain);
+      setDriveStage(stage, null, 'none', false);
+      return { input: hp, hp, dc, lp1, lp2, makeup, stage, tail, sig: null, fresh: true };
+    }
+
+    function applyFxToBus(bus, fx) {
+      const ctx = audioCtx;
+      const t = ctx.currentTime;
+      const set = (param, v) => { if (bus.fresh) param.value = v; else param.setTargetAtTime(v, t, 0.02); };
+      // "Whole mix" uses the shared stage; "Each note" leaves it bypassed (voices bring their own)
+      setDriveStage(bus.stage, fx.mode === 'mix' ? fx : null, '4x', !bus.fresh);
+      set(bus.hp.frequency, fx.drive > 0 ? 40 : 10);
+      // "Whole mix": one fixed Tone filter on the bus. "Each note": voices carry their own pitch-following filter
+      const hz = Math.min(fx.mode === 'mix' ? fxCutHz(fx.cut) : 16000, ctx.sampleRate * 0.45);
+      set(bus.lp1.frequency, hz);
+      set(bus.lp2.frequency, hz);
+      set(bus.makeup.gain, fx.mode === 'mix' ? fxFilterMakeup(fx) : 1);
+      applyFxTail(bus.tail, fx, set);
+      bus.fresh = false;
+    }
+
+    // Sync a bus to a tone's FX settings (only re-tunes when they changed) and return the bus
+    function fxSync(kind, tone) {
+      const ctx = ensureAudio();
+      let bus = fxBuses[kind];
+      if (!bus) bus = fxBuses[kind] = buildFxBus(ctx);
+      const fx = fxOf(tone);
+      const sig = JSON.stringify(fx);
+      if (bus.sig !== sig) { bus.sig = sig; applyFxToBus(bus, fx); }
+      return bus;
+    }
+
+    // The node a whole voice (or group of voices) should connect to.
+    // kind: 'notes' | 'chords' | 'preview' (the Sine Shaper's test keys)
+    function fxBus(kind, tone) {
+      return fxSync(kind, tone).input;
+    }
+
+    // The node ONE note should connect to. In "Each note" mode it gets its own drive stage and pitch-following
+    // Tone filter, feeding `dest` (default: the bus). Otherwise this is just where the voice would normally connect.
+    function fxVoice(kind, tone, dest, freq) {
+      const bus = fxSync(kind, tone);
+      const target = dest || bus.input;
+      const fx = fxOf(tone);
+      if (fx.mode !== 'note' || (fx.drive === 0 && fx.cut >= 100)) return target;
+      const track = fx.cut < 100
+        ? { hz: Math.min(16000, audioCtx.sampleRate * 0.45, Math.max(80, (freq || 330) * fxTrackK(fx.cut))),
+            makeup: fxTrackedMakeup(fx) }
+        : null;
+      const st = buildDriveStage(audioCtx, target, track);
+      setDriveStage(st, fx, '2x', false);   // 2x oversampling per note keeps a busy strum light on the CPU
+      return st.vin;
+    }
+
+    // Do two tones have the same FX settings? (Drive 0 ignores the type / blend / mode, since it is bypassed)
+    function fxSame(a, b) {
+      const x = fxOf(a), y = fxOf(b);
+      if (x.cut !== y.cut || x.drive !== y.drive) return false;
+      if (Object.keys(FX_TAIL_DEFAULT).some(k => x[k] !== y[k])) return false;
+      return x.drive === 0 || (x.type === y.type && x.mix === y.mix && x.mode === y.mode);
+    }
+
+    function fxSummary(tone) {
+      const fx = fxOf(tone);
+      return (fx.drive > 0 ? `, Drive ${fx.drive}% (${FX_LABELS[fx.type]}, ${fx.mode === 'note' ? 'each note' : 'whole mix'})` : '') +
+             (fx.drive > 0 && fx.mix < 100 ? `, Blend ${fx.mix}%` : '') +
+             (fx.cut < 100 ? `, Tone ${fx.cut}%` : '') +
+             (fx.chorus > 0 ? `, Chorus ${fx.chorus}%` : '') +
+             (fx.trem > 0 ? `, Tremolo ${fx.trem}%` : '') +
+             (fx.echo > 0 ? `, Echo ${fx.echo}%` : '') +
+             (fx.reverb > 0 ? `, Reverb ${fx.reverb}%` : '');
+    }
+
+    // Wave preview: what the drive stage does to a wave (peak scaled to 1 for drawing)
+    function fxShow(samples, peak, fx) {
+      const prof = fxProfile(fx);
+      const m = fx.mix / 100;
+      const out = samples.map(v => {
+        const vn = v / (peak || 1);
+        return m * prof.trim * fxLookup(prof.curve, vn * FX_REF_LEVEL * prof.pre) + (1 - m) * FX_REF_LEVEL * vn;
+      });
+      const pk = out.reduce((a, v) => Math.max(a, Math.abs(v)), 0) || 1;
+      return out.map(v => v / pk);
+    }
+
+function playFrequencyWithTone(freq, toneObj, velocity = 0.85, when, busKind = 'notes') {
       const ctx = ensureAudio();
       const now = when ? Math.max(when, ctx.currentTime) : ctx.currentTime;
 
@@ -1509,7 +2000,7 @@
       env.gain.setValueAtTime(0.0001, now);
       env.gain.linearRampToValueAtTime(velocity, now + attack);
       env.gain.exponentialRampToValueAtTime(0.0001, now + attack + decay);
-      env.connect(masterGain);
+      env.connect(fxVoice(busKind, toneObj, undefined, freq));
 
       const stopTime = now + attack + decay + 0.05;
 
@@ -1549,6 +2040,7 @@
       const ctx = ensureAudio();
       const now = ctx.currentTime;
       const tone = state.tone;
+      const bus = fxVoice('notes', tone, undefined, midiToFreq(midi));   // this note's own drive stage (or the bus)
       const attack = Math.max(0.005, Number(tone.attack));
       const decay = Math.max(0.1, Number(tone.decay));
       const sus = Math.max(0.05, Math.min(1, state.noteSustainLevel));
@@ -1564,8 +2056,8 @@
       spark.gain.setValueAtTime(0.0001, now);
       spark.gain.linearRampToValueAtTime(velocity, now + attack);
       spark.gain.exponentialRampToValueAtTime(0.0001, now + attack + decay);
-      body.connect(masterGain);
-      spark.connect(masterGain);
+      body.connect(bus);
+      spark.connect(bus);
 
       const oscs = [];
       partials.forEach(([mult, level]) => {
@@ -1621,7 +2113,7 @@
       const t = state.chordTone;
       const tone = { ...t, harmonics: Math.min(3, Number(t.harmonics)), shimmer: 0, decay: Math.min(1.4, Number(t.decay)) };
       const vel = 0.55 / Math.sqrt(r.notes.length / 2);
-      r.notes.forEach(m => playFrequencyWithTone(midiToFreq(m), tone, vel, when));
+      r.notes.forEach(m => playFrequencyWithTone(midiToFreq(m), tone, vel, when, 'chords'));
     }
 
     // =========================================================
@@ -2279,13 +2771,13 @@
       const out = ctx.createGain();
       out.gain.setValueAtTime(0.0001, now);
       out.gain.linearRampToValueAtTime(CHORD_DEFAULT_VOLUME, now + tone.attack);
-      out.connect(masterGain);
+      out.connect(fxBus('chords', state.chordTone));
 
       const slots = [];
       for (let i = 0; i < CHORD_SLOTS; i++) {
         const noteGain = ctx.createGain();
         noteGain.gain.value = i < notes.length ? level : 0;
-        noteGain.connect(out);
+        noteGain.connect(fxVoice('chords', state.chordTone, out, midiToFreq(slotNotes(notes, i))));   // each chord note gets its own drive stage
         const f0 = midiToFreq(slotNotes(notes, i));
         const oscs = [];
 
@@ -3503,7 +3995,7 @@
       const t = state[tk.tone];
       const targetName = state.toneTarget === 'chords' ? 'Chords' : 'Notes';
       document.getElementById('active-tone-summary').textContent =
-        `${targetName} \u2014 Active: ${t.name || 'Custom'} — Attack ${Number(t.attack).toFixed(3)}s, Decay ${Number(t.decay).toFixed(2)}s, Harmonics ${t.harmonics}, Shimmer ${t.shimmer}%`;
+        `${targetName} \u2014 Active: ${t.name || 'Custom'} — Attack ${Number(t.attack).toFixed(3)}s, Decay ${Number(t.decay).toFixed(2)}s, Harmonics ${t.harmonics}, Shimmer ${t.shimmer}%${fxSummary(t)}`;
     }
 
     // =========================================================
@@ -3518,9 +4010,13 @@
       attack:    document.getElementById('s-attack'),
       decay:     document.getElementById('s-decay'),
       harmonics: document.getElementById('s-harmonics'),
-      shimmer:   document.getElementById('s-shimmer')
+      shimmer:   document.getElementById('s-shimmer'),
+      drive:     document.getElementById('s-drive'),
+      mix:       document.getElementById('s-mix'),
+      cut:       document.getElementById('s-cut')
     };
 
+    Object.keys(FX_TAIL).forEach(k => { sSliders[k] = document.getElementById(FX_TAIL[k]); });   // Movement + Space knobs
     let shaperOctave = 4;
     let draftTone = { ...state.tone };
 
@@ -3529,6 +4025,10 @@
       document.getElementById('s-decay-val').textContent     = Number(sSliders.decay.value).toFixed(2) + ' s';
       document.getElementById('s-harmonics-val').textContent = sSliders.harmonics.value;
       document.getElementById('s-shimmer-val').textContent   = sSliders.shimmer.value + '%';
+      document.getElementById('s-drive-val').textContent     = sSliders.drive.value + '%';
+      document.getElementById('s-mix-val').textContent       = sSliders.mix.value + '%';
+      document.getElementById('s-cut-val').textContent       = sSliders.cut.value + '%';
+      fxTailLabels();
     }
 
     function readDraftFromSliders(customName = 'Custom Tone') {
@@ -3537,7 +4037,13 @@
         attack: Number(sSliders.attack.value),
         decay: Number(sSliders.decay.value),
         harmonics: Number(sSliders.harmonics.value),
-        shimmer: Number(sSliders.shimmer.value)
+        shimmer: Number(sSliders.shimmer.value),
+        drive: Number(sSliders.drive.value),
+        driveType: draftTone.driveType || 'soft',
+        driveMode: draftTone.driveMode || 'note',
+        mix: Number(sSliders.mix.value),
+        cut: Number(sSliders.cut.value),
+        ...fxTailRead()
       };
     }
 
@@ -3546,7 +4052,13 @@
       sSliders.decay.value = toneObj.decay;
       sSliders.harmonics.value = toneObj.harmonics;
       sSliders.shimmer.value = toneObj.shimmer;
-      draftTone = { ...toneObj };
+      const fxs = fxOf(toneObj);
+      sSliders.drive.value = fxs.drive;
+      sSliders.mix.value = fxs.mix;
+      sSliders.cut.value = fxs.cut;
+      Object.keys(FX_TAIL).forEach(k => { sSliders[k].value = fxs[k]; });
+      draftTone = { ...toneObj, drive: fxs.drive, driveType: fxs.type, driveMode: fxs.mode, mix: fxs.mix, cut: fxs.cut, ...fxTailFields(fxs) };
+      syncDriveTypePills();
       updateShaperLabels();
     }
 
@@ -3588,7 +4100,8 @@
       wctx.fillText('Volume envelope (5 s)', rightX, 15);
 
       const partials = buildPartialsFromTone(draftTone);
-      const N = 220, cycles = 2;
+      const N = 360, cycles = 2;
+      const fxd = fxOf(draftTone);   // the wave preview shows the distorted shape
       const samples = [];
       let peak = 0;
       for (let i = 0; i <= N; i++) {
@@ -3616,9 +4129,10 @@
       wctx.strokeStyle = '#38bdf8';
       wctx.lineWidth = 2.2;
       wctx.beginPath();
-      samples.forEach((v, i) => {
+      const shown = fxd.drive > 0 ? fxShow(samples, peak, fxd) : samples.map(v => v / (peak || 1));
+      shown.forEach((vn, i) => {
         const x = leftX + (i / N) * leftW;
-        const y = midY - (v / (peak || 1)) * halfH * 0.88;
+        const y = midY - vn * halfH * 0.88;
         i ? wctx.lineTo(x, y) : wctx.moveTo(x, y);
       });
       wctx.stroke();
@@ -3674,6 +4188,50 @@
       });
     });
 
+    // Distortion type + mode pills
+    function syncDriveTypePills() {
+      const fxs = fxOf(draftTone);
+      document.querySelectorAll('[data-drive-type]').forEach(b => {
+        b.classList.toggle('active', b.dataset.driveType === fxs.type);
+      });
+      document.querySelectorAll('[data-drive-mode]').forEach(b => {
+        b.classList.toggle('active', b.dataset.driveMode === fxs.mode);
+      });
+    }
+    function fxTailLabels() {
+      Object.keys(FX_TAIL).forEach(k => {
+        document.getElementById(FX_TAIL[k] + '-val').textContent = fxTailLabel(k, sSliders[k].value);
+      });
+    }
+    function fxTailRead() {
+      const o = {};
+      Object.keys(FX_TAIL).forEach(k => { o[k] = Number(sSliders[k].value); });
+      return o;
+    }
+    function fxTailFields(fxs) {
+      const o = {};
+      Object.keys(FX_TAIL).forEach(k => { o[k] = fxs[k]; });
+      return o;
+    }
+    function previewDraftNote() {
+      playFrequencyWithTone(midiToFreq(12 * (shaperOctave + 1)), draftTone, 0.85, undefined, 'preview');
+    }
+    document.querySelectorAll('[data-drive-type]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        draftTone = { ...draftTone, driveType: btn.dataset.driveType, name: 'Custom Tone' };
+        syncDriveTypePills();
+        showWave();
+        previewDraftNote();
+      });
+    });
+    document.querySelectorAll('[data-drive-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        draftTone = { ...draftTone, driveMode: btn.dataset.driveMode, name: 'Custom Tone' };
+        syncDriveTypePills();
+        previewDraftNote();
+      });
+    });
+
     // Build 12-note test keyboard inside Sine Shaper
     const shaperKeysBox = document.getElementById('shaper-keys');
     SHAPER_NOTE_NAMES.forEach((name, idx) => {
@@ -3684,7 +4242,7 @@
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         const midi = 12 * (shaperOctave + 1) + idx;
-        playFrequencyWithTone(midiToFreq(midi), draftTone, 0.85);
+        playFrequencyWithTone(midiToFreq(midi), draftTone, 0.85, undefined, 'preview');
         btn.classList.add('down');
         setTimeout(() => btn.classList.remove('down'), 150);
       });
@@ -3730,7 +4288,8 @@
         return p.attack === draftTone.attack &&
                p.decay === draftTone.decay &&
                p.harmonics === draftTone.harmonics &&
-               p.shimmer === draftTone.shimmer;
+               p.shimmer === draftTone.shimmer &&
+               fxSame(p, draftTone);
       });
       const applyKeys = toneKeysFor(state.toneTarget);
       if (matchedKey) {
