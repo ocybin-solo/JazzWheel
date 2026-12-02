@@ -163,6 +163,7 @@ maj     F     C     G     D     A     E     B
 - **Key:** takes `{ root, scale }` like every key-aware instrument; `setKey(root, scale)` slides the window. Tapping the home label fires `onKeyRequest`, so the host opens `KeyMenu` (the same pattern as the wheel's `onHubTap`). Later option: dragging the strip changes the key by fifths and reports `onKeyChange`.
 - **Sound:** plays each chord with `Synth.hold` on its own bus (a `bus` option) with a `chordTone` option that can be a value or a function, exactly like the wheel. The host opens `SynthShaper` for that tone, so you can shape the sound. Because it goes through the engine, its chords are captured on tapes automatically (section 9). Voicing (root position or close voicing, which octave) is an option still to choose.
 - **Sharing the chord:** it is a *chord source* (section 4). `onChord(sel)` gives `sel.chord` in the same shape the wheel uses, plus `quality` and `inKey`, so `columns.js` and any follower instrument work with it unchanged.
+- **Inversions:** four rows under the chords play the *selected* chord (the last one touched) in root position and the 1st, 2nd and 3rd inversion (a triad has three, so the fourth stays empty). Sliding a finger down from a chord plays that chord's inversions. `chordOn` events and `onChord` carry an `inversion` number (0 = root position).
 - **Interface** (same pattern as the wheel: it mounts onto a `<canvas>`): `ChordBoard.mount(canvas, opts)` returning `{ setKey, getChord, pressChord, release, releaseAll, resize, destroy }`. Options: `root`, `scale`, `noteNames`, `chordTone`, `bus`, `rows`, `span`, `theme`, `onChord`, `onKeyRequest`, `onEvent`.
 - **Needs:** `Scales` (with the new `Scales.chordOf`, see to-do M), `Synth`, `Theme` (optional). **Used by:** nothing yet.
 
@@ -431,6 +432,7 @@ Tick items off as you go (`- [x]`). Gap numbers refer to section 7.
 - [x] **Write `chord-board.js`** (first version done; no manifest, `destroy` and `resize` included) to the section 6 checklist: `mount` / `destroy` / `resize`, `setKey`, a `bus` option, `chordTone`, `Theme`, `onChord`, `onKeyRequest`, and a manifest of `{ keyAware: 'root+scale', usesTone: true, chord: 'source' }`.
 - [ ] **Chord voicing** for its sound: root position or close voicing, and which octave.
 - [x] **`example-board.html`:** (done) the board with the key menu, the shaper and a `Columns` table, like `example-wheel.html`.
+- [x] **Inversion rows** (done): four rows below the chord grid for the selected chord.
 - [ ] **Define the follower contract** (`setChord`, `setKey`). Make the `Columns`-based display the first follower; later a fretboard display and a piano display.
 - [ ] **Chord tracks in tapes** (gap 23; see L). Combos of a live source and a follower are optional and later (gap 22).
 - [ ] **The wheel:** nothing required. It stays, and the host chooses the wheel or the board as its chord source.
