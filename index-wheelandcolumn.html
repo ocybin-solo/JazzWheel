@@ -1,0 +1,2464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jazz Wheel & Fret Strum</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    :root {
+      --edge: 8px; /* quiet border around the whole instrument (Options > Display) */
+    }
+
+    html, body {
+      overscroll-behavior: none; /* no pull-to-refresh / rubber-banding */
+    }
+
+    body {
+      background: #0f1117;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      padding: var(--edge);
+      overflow: hidden;
+    }
+
+    /* The playing area: strum columns span both sides, with the chord wheel centered above them. */
+    main {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border: 1px solid #1f2535;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    #right-pane {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    #right-pane canvas {
+      position: absolute;
+      inset: 0;
+    }
+
+    #left-pane {
+      position: absolute;
+      left: 31%;
+      top: 0;
+      width: 38%;
+      height: 100%;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 0;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Corner Floating Buttons */
+    .corner-btn {
+      position: absolute;
+      left: 8px;
+      direction: ltr;
+      z-index: 20;
+      background: rgba(30, 36, 51, 0.9);
+      border: 1px solid #334155;
+      color: #38bdf8;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .corner-btn:active {
+      background: #293247;
+    }
+
+    #fs-btn {
+      top: 8px;
+    }
+
+    #options-btn {
+      bottom: 8px;
+      color: #e2e8f0;
+    }
+
+    /* Rotate Overlay */
+    #rotate-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      background: #0f1117;
+      z-index: 999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+
+    @media (orientation: portrait) and (max-width: 768px) {
+      #rotate-overlay {
+        display: flex;
+      }
+    }
+
+    /* =========================================================
+       MODAL OVERLAYS (Options Popup & Sine Shaper Modal)
+       ========================================================= */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      background: rgba(7, 10, 17, 0.78);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      touch-action: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #161b26;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      width: min(640px, 95vw);
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      touch-action: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid #262f42;
+      background: #121722;
+      flex-shrink: 0;
+    }
+
+    .modal-header h2 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .icon-close {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .icon-close:active {
+      background: #334155;
+    }
+
+    /* Tabs inside Options Modal */
+    .tab-bar {
+      display: flex;
+      gap: 6px;
+      padding: 8px 16px;
+      background: #121722;
+      border-bottom: 1px solid #262f42;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      background: #1e2636;
+      border: 1px solid #2d384d;
+      color: #94a3b8;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .tab-btn.active {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    .modal-body {
+      padding: 14px 20px 14px 14px;
+      overflow-y: auto;
+      touch-action: pan-y;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scrollbar-width: auto;
+      scrollbar-color: #475569 #111622;
+    }
+
+    .modal-body::-webkit-scrollbar {
+      width: 26px;
+    }
+
+    .modal-body::-webkit-scrollbar-track {
+      background: #111622;
+      border-left: 1px solid #252e42;
+    }
+
+    .modal-body::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 9px;
+      border: 4px solid #111622;
+    }
+
+    .modal-body::-webkit-scrollbar-thumb:hover,
+    .modal-body::-webkit-scrollbar-thumb:active {
+      background: #38bdf8;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    .opt-group {
+      background: #111622;
+      border: 1px solid #252e42;
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .opt-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .pill-btn {
+      background: #1c2436;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .pill-btn.active {
+      background: #0f2942;
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+
+    .pill-btn.accent {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+
+    .col-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #1c2436;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .col-chip:not(.active) { opacity: 0.7; }
+
+    .col-chip.dragging { opacity: 0.25; }
+    .col-chip.insert-before { box-shadow: -5px 0 0 0 #38bdf8; }
+    .col-chip.insert-after  { box-shadow: 5px 0 0 0 #38bdf8; }
+
+    .drag-ghost {
+      position: fixed;
+      z-index: 100000;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.08);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+      opacity: 0.95 !important;
+    }
+
+    .zone-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin: 8px 0 5px;
+    }
+
+    .chip-zone {
+      min-height: 44px;
+      padding: 6px;
+      border: 1px dashed #334155;
+      border-radius: 10px;
+      align-items: center;
+    }
+
+    .chip-zone.drop-hot {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.07);
+    }
+
+    #col-available:empty::after {
+      content: 'All voicings are active';
+      font-size: 12px;
+      color: #64748b;
+      padding: 4px 6px;
+    }
+
+    .col-chip .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .col-chip.active {
+      background: #1e293b;
+      border-color: var(--chip-color, #38bdf8);
+      color: #ffffff;
+    }
+
+    .hint-text {
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+
+    .info-block h3 {
+      font-size: 13px;
+      color: #38bdf8;
+      margin-bottom: 4px;
+    }
+
+    .info-block p, .info-block li {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .info-block ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* Key button + pattern loop buttons (corners of the centered wheel area) */
+    #key-btn {
+      top: 8px;
+      left: auto;
+      right: 8px;
+      color: #e2e8f0;
+    }
+
+    .loop-btn {
+      left: auto;
+      right: 8px;
+      bottom: 8px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      padding: 0;
+      font-size: 15px;
+      line-height: 36px;
+      text-align: center;
+      color: #f87171;
+    }
+
+    .loop-btn.ready { color: #4ade80; }
+
+    .loop-btn.playing {
+      background: #14532d;
+      border-color: #4ade80;
+      color: #bbf7d0;
+    }
+
+    .loop-btn.rec {
+      background: #7f1d1d;
+      border-color: #f87171;
+      color: #ffffff;
+      animation: loopPulse 0.55s ease-in-out infinite alternate;
+    }
+
+    #loop-clear-btn {
+      left: auto;
+      right: 54px;
+      bottom: 12px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      padding: 0;
+      line-height: 28px;
+      text-align: center;
+      color: #94a3b8;
+      display: none;
+    }
+
+    .loop-btn.countin {
+      background: #78350f;
+      border-color: #fbbf24;
+      color: #ffffff;
+    }
+
+    /* Thin bar across the top of the strum pad: shows where you are in the count-in / recording / loop */
+    #loop-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      transform-origin: left center;
+      transform: scaleX(0);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    @keyframes loopPulse {
+      from { opacity: 1; }
+      to   { opacity: 0.55; }
+    }
+
+    /* Mirrored mode reverses the column order; wheel controls swap sides within the centered panel. */
+    main.mirrored #fs-btn,
+    main.mirrored #options-btn { left: auto; right: 8px; }
+    main.mirrored #key-btn,
+    main.mirrored .loop-btn { right: auto; left: 8px; }
+    main.mirrored #loop-clear-btn { right: auto; left: 54px; }
+
+    /* Menus: scrolling. The page-wide touch-action:none stopped a finger that landed on a panel
+       or text from scrolling (only the thin gutter worked). Let everything in a menu pan up/down. */
+    .modal-card * { touch-action: pan-y; }
+    .modal-card .pill-btn,
+    .modal-card .tab-btn,
+    .modal-card .icon-close { touch-action: manipulation; }
+    .modal-card .col-chip,
+    .modal-card .s-help-btn { touch-action: none; }
+  </style>
+</head>
+<body>
+
+  <div id="rotate-overlay">
+    <h2 style="margin-bottom: 8px; color: #38bdf8;">Rotate to Landscape</h2>
+    <p style="color: #94a3b8; font-size: 14px;">This dual-thumb instrument is designed for horizontal mobile play.</p>
+  </div>
+
+  <main>
+    <div id="left-pane">
+      <canvas id="wheel-canvas"></canvas>
+      <button id="fs-btn" class="corner-btn" type="button" aria-label="Toggle full screen">⛶ Full</button>
+      <button id="options-btn" class="corner-btn" type="button" aria-label="Open options">⚙ Options</button>
+      <button id="key-btn" class="corner-btn" type="button" aria-label="Choose key and scale">C Ionian ▾</button>
+      <button id="loop-clear-btn" class="corner-btn" type="button" aria-label="Clear pattern" title="Clear pattern">✕</button>
+      <button id="loop-btn" class="corner-btn loop-btn" type="button" aria-label="Record or play pattern" title="Record a pattern">●</button>
+    </div>
+    <div id="right-pane">
+      <canvas id="strum-canvas"></canvas>
+      <div id="loop-bar"></div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       OPTIONS MODAL
+       ========================================================= -->
+  <div id="options-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Instrument Options">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Instrument Options</h2>
+        <button id="close-options" class="icon-close" type="button">Done</button>
+      </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="columns" type="button">Columns &amp; Range</button>
+        <button class="tab-btn" data-tab="tone" type="button">Tone</button>
+        <button class="tab-btn" data-tab="pattern" type="button">Pattern</button>
+        <button class="tab-btn" data-tab="display" type="button">Display</button>
+        <button class="tab-btn" data-tab="info" type="button">README &amp; License</button>
+      </div>
+      <div class="modal-body">
+
+        <!-- TAB 1: COLUMNS & RANGE -->
+        <div id="tab-columns" class="tab-pane active">
+          <div class="opt-group">
+            <div class="opt-group-title">Quick Column Layouts</div>
+            <div class="pill-row">
+              <button class="pill-btn" data-layout="arpchord" type="button">Interlocking + 7th Chord (Default)</button>
+              <button class="pill-btn" data-layout="arpeggio" type="button">Interlocking (1-3-5-7 + 9-11-13-8)</button>
+              <button class="pill-btn" data-layout="arpbass" type="button">Bass + Interlocking (4 cols)</button>
+              <button class="pill-btn" data-layout="standard" type="button">Classic (Tri/7/9/Dim)</button>
+              <button class="pill-btn" data-layout="jazz" type="button">Jazz Extensions (5 cols)</button>
+              <button class="pill-btn" data-layout="full" type="button">Full Palette (7 cols)</button>
+            </div>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Color / Extension Intervals (9th, 11th, 13th)</div>
+            <div class="pill-row" id="color-mode-row">
+              <button class="pill-btn" data-color-mode="diatonic" type="button">Scale Diatonic (Default)</button>
+              <button class="pill-btn" data-color-mode="fixed" type="button">Chord Root (9, 11, 13)</button>
+            </div>
+            <p class="hint-text"><strong>Scale Diatonic:</strong> picks the 2nd, 4th, and 6th notes from the active key &amp; scale so extensions stay inside the key (e.g., &flat;9 on iii, &sharp;11 on IV). <strong>Chord Root:</strong> always uses natural 9 (+2), 11 (+5), and 13 (+9) above the selected chord.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Visible Voicing Columns</div>
+            <div class="zone-label">Active &mdash; left to right on the strum pad</div>
+            <div id="col-active" class="pill-row chip-zone"></div>
+            <div class="zone-label">Available</div>
+            <div id="col-available" class="pill-row chip-zone"></div>
+            <p class="hint-text">Tap a voicing to switch it on or off. Drag to reorder the active row, or drag between rows to enable / disable. At least one column stays active. Fewer columns give wider strum targets. <strong>Key</strong> columns are built on the key&rsquo;s tonic and never move when you change chords; <strong>Chord</strong> scale columns (and the 1-3-5-7, triad and other voicings) are built on the current chord, the last one you touched on the wheel, and stay on it after you lift your finger.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Starting Octave &amp; Span</div>
+            <div class="zone-label">Base Octave (Bottom of Strum Columns)</div>
+            <div class="pill-row" id="base-octave-row">
+              <button class="pill-btn" data-base-oct="1" type="button">Oct 1 (Sub Bass)</button>
+              <button class="pill-btn" data-base-oct="2" type="button">Oct 2 (Bass)</button>
+              <button class="pill-btn" data-base-oct="3" type="button">Oct 3 (Default)</button>
+              <button class="pill-btn" data-base-oct="4" type="button">Oct 4 (High)</button>
+            </div>
+            <div class="zone-label">Octaves Per Column</div>
+            <div class="pill-row" id="octave-count-row">
+              <button class="pill-btn" data-octaves="1" type="button">1 Octave</button>
+              <button class="pill-btn" data-octaves="2" type="button">2 Octaves</button>
+              <button class="pill-btn" data-octaves="3" type="button">3 Octaves</button>
+              <button class="pill-btn" data-octaves="4" type="button">4 Octaves</button>
+            </div>
+            <p class="hint-text"><strong>Base Octave</strong> shifts the entire fretboard down into Bass (Oct 2) or Sub Bass (Oct 1, down to ~32 Hz). You can also add the dedicated <strong>Bass 1-3-5-7</strong> and <strong>Bass 9-11-13-8</strong> columns (1 octave lower than the main columns) from Available columns.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Chord Column Behavior</div>
+            <div class="pill-row" id="latch-mode-row">
+              <button class="pill-btn" data-latch="latch" type="button">Latch</button>
+              <button class="pill-btn" data-latch="momentary" type="button">Momentary</button>
+            </div>
+            <p class="hint-text"><strong>Latch:</strong> tap a chord and it keeps sounding; touch any other chord row and it switches straight to it. Tap the sounding row again (or press Space) to stop. <strong>Momentary:</strong> the chord sounds only while a finger is down.</p>
+          </div>
+        </div>
+
+        <!-- TAB 2: TONE -->
+        <div id="tab-tone" class="tab-pane">
+          <div class="opt-group">
+            <div class="opt-group-title">Editing Tone For</div>
+            <div class="pill-row" id="tone-target-row">
+              <button class="pill-btn" data-tone-target="notes" type="button">Notes (plucks)</button>
+              <button class="pill-btn" data-tone-target="chords" type="button">Chords (held)</button>
+              <button class="pill-btn" id="tone-copy-btn" type="button">Copy to the other</button>
+            </div>
+            <p class="hint-text">Notes and chords each keep their own tone. The presets and Sine Shaper below change whichever one is selected here.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Tone Presets</div>
+            <div class="pill-row" id="tone-preset-row">
+              <button class="pill-btn" data-tone="harp" type="button">Warm Harp (Default)</button>
+              <button class="pill-btn" data-tone="sine" type="button">Pure Sine</button>
+              <button class="pill-btn" data-tone="flute" type="button">Flute</button>
+              <button class="pill-btn" data-tone="piano" type="button">Piano</button>
+              <button class="pill-btn" data-tone="bell" type="button">Glass Bell</button>
+              <button class="pill-btn" data-tone="crunch" type="button">Crunch</button>
+              <button class="pill-btn" data-tone="heavy" type="button">Heavy Dist</button>
+              <button class="pill-btn" data-tone="fuzz" type="button">Fuzz</button>
+              <button class="pill-btn" data-tone="fold" type="button">Wavefold</button>
+              <button class="pill-btn" data-tone="dream" type="button">Dream Pad</button>
+              <button class="pill-btn" data-tone="echo" type="button">Echo Pluck</button>
+              <button class="pill-btn" data-tone="wobble" type="button">Wobble Keys</button>
+              <button class="pill-btn" data-tone="custom" id="custom-tone-pill" type="button">Custom Tone</button>
+            </div>
+            <p id="active-tone-summary" class="hint-text"></p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Notes: Pluck or Sustain</div>
+            <div class="pill-row" id="note-sustain-row">
+              <button class="pill-btn" data-note-sustain="0" type="button">Pluck only</button>
+              <button class="pill-btn" data-note-sustain="1" type="button">Sustain while held</button>
+            </div>
+            <div class="zone-label">Held level</div>
+            <div class="pill-row" id="sustain-level-row">
+              <button class="pill-btn" data-sustain-level="0.35" type="button">Soft</button>
+              <button class="pill-btn" data-sustain-level="0.6" type="button">Medium</button>
+              <button class="pill-btn" data-sustain-level="1" type="button">Full</button>
+            </div>
+            <p class="hint-text"><strong>Pluck only:</strong> every note is a one-shot that fades on its own. <strong>Sustain while held:</strong> a note starts with the same pluck, then holds while your finger rests on it, and rings out when you lift or slide away. No glide and no timer, so a quick strum sounds the same as plucking. The <em>Decay</em> setting of the Notes tone becomes how long a note rings after you let go. Held notes keep their pitch if you change chords on the wheel. Notes replayed by a recorded pattern are always plucks.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Sine Shaper Studio</div>
+            <p class="hint-text">Shape attack, decay, harmonics, and overtone shimmer, then add Drive (overdrive, distortion, fuzz, fold), a clean/distorted Blend, a Tone filter, Chorus, Tremolo, Echo and Reverb, with a live wave preview and 12-note test keyboard.</p>
+            <div class="pill-row">
+              <button id="open-shaper-btn" class="pill-btn accent" type="button">🎛 Open Sine Shaper</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: README & LICENSE -->
+        <!-- TAB: PATTERN (loop recorder + auto-cycle) -->
+        <div id="tab-pattern" class="tab-pane">
+          <div class="opt-group">
+            <div class="opt-group-title">Tempo</div>
+            <div class="s-slider-row">
+              <div class="s-slider-head">
+                <label for="p-bpm">Tempo</label>
+                <output id="p-bpm-val"></output>
+              </div>
+              <input type="range" id="p-bpm" min="50" max="180" step="1" value="80">
+            </div>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Record a Pattern</div>
+            <div class="zone-label">Loop length (beats)</div>
+            <div class="pill-row" id="loop-beats-row">
+              <button class="pill-btn" data-loop-beats="2" type="button">2</button>
+              <button class="pill-btn" data-loop-beats="4" type="button">4</button>
+              <button class="pill-btn" data-loop-beats="8" type="button">8</button>
+              <button class="pill-btn" data-loop-beats="16" type="button">16</button>
+            </div>
+            <div class="zone-label">Recorded chords play back as</div>
+            <div class="pill-row" id="loop-chords-row">
+              <button class="pill-btn" data-loop-chords="pluck" type="button">Short plucks</button>
+              <button class="pill-btn" data-loop-chords="hold" type="button">Sustained (glide)</button>
+            </div>
+            <p class="hint-text" style="margin-top:-2px;"><strong>Sustained</strong> holds each chord until the next one, with the same slide between inversions as live playing. It also remembers when you let go (Momentary) or tap the latched row off (Latch). Applies to every pattern, including auto-cycle.</p>
+            <p class="hint-text" id="loop-len-note" style="margin-top:-2px;"></p>
+            <div class="zone-label">Timing snap</div>
+            <div class="pill-row" id="loop-quant-row">
+              <button class="pill-btn" data-loop-quant="0" type="button">Off</button>
+              <button class="pill-btn" data-loop-quant="0.5" type="button">&frac12; beat</button>
+              <button class="pill-btn" data-loop-quant="0.25" type="button">&frac14; beat</button>
+            </div>
+            <div class="zone-label">Metronome click</div>
+            <div class="pill-row" id="loop-click-row">
+              <button class="pill-btn" data-loop-click="rec" type="button">Count-in &amp; recording</button>
+              <button class="pill-btn" data-loop-click="always" type="button">Always</button>
+              <button class="pill-btn" data-loop-click="off" type="button">Off</button>
+            </div>
+            <p class="hint-text">Tap the round <strong>&#9679;</strong> button (bottom corner of the wheel area, or press <kbd>L</kbd>). You get a 4-beat count-in, then one loop of your strums and chord-column taps is recorded and starts repeating. The pattern remembers <em>which string / row</em> you hit, not the pitch, so it follows whatever chord you pick on the wheel. Tap <strong>&#9632;</strong> to stop, <strong>&#9654;</strong> to restart, <strong>&#10005;</strong> to clear.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Auto-Cycle Chord Inversions</div>
+            <div class="zone-label">Direction</div>
+            <div class="pill-row" id="cycle-dir-row">
+              <button class="pill-btn" data-cycle-dir="up" type="button">Up</button>
+              <button class="pill-btn" data-cycle-dir="down" type="button">Down</button>
+              <button class="pill-btn" data-cycle-dir="updown" type="button">Up &amp; down</button>
+            </div>
+            <div class="zone-label">Speed</div>
+            <div class="pill-row" id="cycle-rate-row">
+              <button class="pill-btn" data-cycle-rate="1" type="button">1 per beat</button>
+              <button class="pill-btn" data-cycle-rate="2" type="button">2 per beat</button>
+              <button class="pill-btn" data-cycle-rate="4" type="button">4 per beat</button>
+            </div>
+            <div class="pill-row">
+              <button class="pill-btn accent" id="cycle-go" type="button">Start cycling</button>
+              <button class="pill-btn" id="pattern-clear" type="button">Clear pattern</button>
+            </div>
+            <p class="hint-text">Steps through the rows (inversions) of your chord column, one chord hit per step, then repeats seamlessly. Uses the first chord column in your layout (the 7th chord by default). Change chords on the wheel and the cycle follows.</p>
+          </div>
+        </div>
+
+        <!-- TAB: DISPLAY -->
+        <div id="tab-display" class="tab-pane">
+          <div class="opt-group">
+            <div class="opt-group-title">Screen Layout</div>
+            <div class="pill-row" id="mirror-row">
+              <button class="pill-btn" data-mirror="0" type="button">Columns normal order</button>
+              <button class="pill-btn" data-mirror="1" type="button">Reverse column order</button>
+            </div>
+            <p class="hint-text">The wheel stays centered; this reverses the column order across the left and right banks.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Wheel Size</div>
+            <div class="pill-row" id="wheel-scale-row">
+              <button class="pill-btn" data-wheel-scale="0.8" type="button">80%</button>
+              <button class="pill-btn" data-wheel-scale="0.9" type="button">90% (default)</button>
+              <button class="pill-btn" data-wheel-scale="1" type="button">100%</button>
+            </div>
+            <p class="hint-text">The wheel scales within its centered space; the columns remain on both sides.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Wheel Note Order</div>
+            <div class="pill-row" id="wheel-order-row">
+              <button class="pill-btn" data-wheel-order="chromatic" type="button">Chromatic (default)</button>
+              <button class="pill-btn" data-wheel-order="fifths" type="button">Circle of fifths</button>
+            </div>
+            <p class="hint-text">Chromatic puts the notes in pitch order from the key&rsquo;s tonic at the top, so each chord sits under its own root and the notes outside the key show up between them. Circle of fifths lines the notes up by fifths instead, which bunches the key&rsquo;s chords together on one side of the wheel.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Wheel Chord Buttons</div>
+            <div class="pill-row" id="wheel-sound-row">
+              <button class="pill-btn" data-wheel-sound="1" type="button">Sound while held (default)</button>
+              <button class="pill-btn" data-wheel-sound="0" type="button">Select only (silent)</button>
+            </div>
+            <p class="hint-text">Either way, the last chord you touched stays current for the chord columns after you lift your finger. &ldquo;Select only&rdquo; makes the two triad rings silent, so the chord columns make all the chord sound. Only the two chord rings are playable on the wheel; notes are played in the columns.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Note Labels (Strum Columns)</div>
+            <div class="pill-row" id="degree-mode-row">
+              <button class="pill-btn" data-degree-mode="frame" type="button">Match each column (default)</button>
+              <button class="pill-btn" data-degree-mode="key" type="button">Always relative to the key</button>
+            </div>
+            <p class="hint-text">Each note shows its letter plus a number. Chord-relative columns number the notes from the current chord&rsquo;s root (1, &flat;3, 5, &flat;7&hellip;) and key-relative columns number them from the key&rsquo;s tonic (I, &flat;III, V&hellip;). The other choice uses key numbers everywhere.</p>
+          </div>
+
+          <div class="opt-group">
+            <div class="opt-group-title">Screen Edge Margin</div>
+            <div class="pill-row" id="edge-row">
+              <button class="pill-btn" data-edge="0" type="button">None</button>
+              <button class="pill-btn" data-edge="4" type="button">Thin</button>
+              <button class="pill-btn" data-edge="8" type="button">Medium (default)</button>
+              <button class="pill-btn" data-edge="14" type="button">Wide</button>
+            </div>
+            <p class="hint-text">A quiet border around the playing area with no buttons or strings in it, so a touch near the very top or sides does not catch the phone&rsquo;s own swipe-down bar.</p>
+          </div>
+        </div>
+
+        <div id="tab-info" class="tab-pane">
+          <div class="opt-group info-block">
+            <h3>How to Play (README)</h3>
+            <ul>
+              <li><strong>Centered Wheel:</strong> The inner ring contains minor-quality triads and the outer ring contains major-quality triads; for each chord, one is diatonic and the other is its parallel. Hold a chord button to sound it, and slide to another to move. The last chord you touched stays current for the chord columns. (Options &rarr; Display: note order and silent chord buttons.)</li>
+              <li><strong>Key &amp; Scale (key button):</strong> Tap the key button above the wheel, or press <kbd>M</kbd> to open the cross menu. Swipe sideways to change the note and up or down to change the scale or mode (Ionian &hellip; Locrian, Harmonic and Melodic minor, Blues). Arrow keys and the mouse wheel work too. The wheel and the columns follow live.</li>
+              <li><strong>Side Columns (Strum):</strong> Every column shows its notes as letter + number (chord columns count from the current chord, key columns from the key). Slide vertically to strum across octaves, or horizontally to switch voicings (Triad, 7th, 9th, 13th, Dim7, Aug, Sus4, Shell, 6th, Add9, Rootless, Scale, Pent Maj, Pent Min, Maj Blues or Min Blues). Reorder or toggle columns in Options.</li>
+              <li><strong>Blues:</strong> The last scale in the cross menu. The wheel becomes I7 &middot; IV7 &middot; V7 (inner ring: minor blues), and the two interlocking columns become the blues scale: 1-4-5 and &flat;3-&flat;5-&flat;7, always from the key&rsquo;s tonic. For the pentatonic and blues scales in any key, add the <strong>Pent Maj</strong>, <strong>Pent Min</strong>, <strong>Maj Blues</strong> or <strong>Min Blues</strong> columns in Options.</li>
+              <li><strong>Pattern Loop (round button, bottom corner of the wheel area):</strong> Record one loop of strums and chord taps, or auto-cycle the chord inversions. While recording, the button counts down the remaining beats and a bar across the top of the strum pad shrinks to empty when the loop is complete. Settings are in Options &rarr; Pattern. <kbd>L</kbd> does the same as the button, <kbd>M</kbd> opens the key menu.</li>
+              <li><strong>Notes: Pluck or Sustain (Options &rarr; Tone):</strong> By default every strummed note is a pluck. Switch on &ldquo;Sustain while held&rdquo; and a note holds for as long as a finger rests on it, then rings out when you lift or slide away.</li>
+              <li><strong>Display (Options &rarr; Display):</strong> Mirror the screen, resize the wheel, and set the edge margin. These are remembered on this device.</li>
+              <li><strong>Keyboard:</strong> Hold <kbd>1</kbd>&ndash;<kbd>6</kbd> for I&ndash;vi and <kbd>~</kbd> (or <kbd>7</kbd>) for vii&deg;, like pressing the middle-ring or inner-ring button in the key. Hold <kbd>Shift</kbd> as well for the other triad at that root. <kbd>Space</kbd> or <kbd>Esc</kbd> stops a latched chord column.</li>
+              <li><strong>Chord Columns:</strong> Add a &ldquo;Chord&rdquo; column in Options. Press and hold a row to sustain the chord &mdash; each row is an inversion (Root, 1st, 2nd, 3rd). Slide up or down to change inversion. Press a second chord while holding the first, then lift the first: the sound glides to the second. Change chords on the wheel while holding and the notes glide to the new chord. Chord columns have two behaviors in Options: Latch (default: tap to switch, tap the sounding row or press Space to stop) and Momentary. Free fingers can still pluck the strum columns, as many at once as your screen reports. Chords and notes keep separate tones: pick which one you are editing at the top of the Tone tab. Chord tone uses attack, harmonics and shimmer, and decay sets the release.</li>
+            </ul>
+          </div>
+
+          <div class="opt-group info-block">
+            <h3>Credits</h3>
+            <p>Concept, instrument design, and playtesting by <strong>Jeff Box (Ocybin)</strong>.</p>
+            <p style="margin-top:4px; color:#94a3b8;">Built in collaboration with <strong>Claude</strong> and <strong>Gemini</strong>.</p>
+          </div>
+
+          <div class="opt-group info-block">
+            <h3>License</h3>
+            <p>MIT License &copy; 2026 Jeff Box (Ocybin) — Free to host, play, modify, and share as a single self-contained HTML file (including on GitHub Pages).</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // On-screen error report: a phone has no console, so a failed load or a script error shows up as a red banner.
+    (function () {
+      var shown = 0;
+      function show(msg) {
+        if (shown++ > 3) return;
+        function put() {
+          var d = document.createElement('div');
+          d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#7f1d1d;color:#fff;font:12px/1.4 monospace;padding:8px 10px;white-space:pre-wrap;user-select:text;-webkit-user-select:text;touch-action:auto;';
+          d.textContent = msg;
+          d.addEventListener('click', function () { d.parentNode && d.parentNode.removeChild(d); });
+          document.body.appendChild(d);
+        }
+        if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
+      }
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t !== window && t.tagName) {
+          if (t.tagName === 'SCRIPT') show('Could not load ' + (t.getAttribute('src') || 'a script') + '\nKeep it in the same folder as this page, or open the -standalone version. (tap to hide)');
+          return;
+        }
+        show('Script error: ' + e.message + (e.filename ? '\n' + e.filename.split('/').pop() + ':' + e.lineno : '') + '\n(tap to hide)');
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) { show('Error: ' + ((e.reason && e.reason.message) || e.reason)); });
+    })();
+  </script>
+  <script src="scales.js"></script>
+  <script src="key-menu.js"></script>
+  <script src="wheel.js"></script>
+  <script src="columns.js"></script>
+  <script src="synth-engine.js"></script>
+  <script src="synth-controls.js"></script>
+  <script src="synth-shaper.js"></script>
+
+  <script>
+    // Sound comes from synth-engine.js (window.Synth)
+    const { buildPartialsFromTone, fxOf, fxBus, fxVoice, fxSummary, connectWithSpread, triggerPluckTransient, playFrequencyWithTone } = Synth.internals;
+    const { midiToFreq, presets: TONE_PRESETS, ensure: ensureAudio, release: releaseHeldNote } = Synth;
+
+    // =========================================================
+    // 1. MUSIC THEORY & COLUMN DEFINITIONS
+    // =========================================================
+    const NOTES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const SHAPER_NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+    // Scale data lives in scales.js (shared with the key menu and other instruments)
+    const SCALES = Scales.byId;
+    // The scale the strum columns use (kept as a function so a notes-only scale can come back later)
+    function getNoteScaleKey() {
+      return state.scaleKey;
+    }
+
+    // How many chord slices the wheel has (7, or 3 for blues)
+    function wheelCount() {
+      const sc = SCALES[state.scaleKey];
+      return (sc.chordRoots || sc.intervals).length;
+    }
+
+    // Full catalog of available columns
+    // The column catalog and the notes each column plays live in columns.js
+    const ALL_FRETS = Columns.catalog;
+    const LAYOUT_PRESETS = Columns.presets;
+
+    // Display preferences (Options > Display); remembered on this device
+    const DISPLAY_KEY = 'jazzWheel.display';
+    const displayOpts = { mirror: false, edge: 8, wheelScale: 0.9, wheelOrder: 'chromatic', wheelSound: true, degreeMode: 'frame' };
+    try {
+      const saved = JSON.parse(localStorage.getItem(DISPLAY_KEY) || 'null');
+      if (saved) {
+        if (typeof saved.mirror === 'boolean') displayOpts.mirror = saved.mirror;
+        if ([0, 4, 8, 14].includes(saved.edge)) displayOpts.edge = saved.edge;
+        if ([0.8, 0.9, 1].includes(saved.wheelScale)) displayOpts.wheelScale = saved.wheelScale;
+        if (saved.wheelOrder === 'chromatic' || saved.wheelOrder === 'fifths') displayOpts.wheelOrder = saved.wheelOrder;
+        if (typeof saved.wheelSound === 'boolean') displayOpts.wheelSound = saved.wheelSound;
+        if (saved.degreeMode === 'frame' || saved.degreeMode === 'key') displayOpts.degreeMode = saved.degreeMode;
+      }
+    } catch (_) {}
+
+    let state = {
+      rootIndex: 0,
+      scaleKey: 'ionian',                       // any id from Scales.list (set by the key menu)
+      selectedDegree: 0,
+      enabledFretIds: [...LAYOUT_PRESETS.arpchord], // default: interlocking 1-3-5-7 + 9-11-13-8 + 7th Chord
+      activeFret: 0,                            // index into getVisibleFrets()
+      baseOctave: 3,                            // 1 (C1 = MIDI 24) to 4 (C4 = MIDI 60); default 3 (C3 = MIDI 48)
+      octavesPerColumn: 3,                      // 1 to 4 octaves
+      colorExtensionMode: 'diatonic',           // 'diatonic' (scale 2nd/4th/6th) | 'fixed' (chord-root 9/11/13)
+      toneKey: 'harp',
+      tone: { ...TONE_PRESETS.harp },            // tone for strummed/plucked notes
+      chordToneKey: 'harp',
+      chordTone: { ...TONE_PRESETS.harp },       // tone for held chords (independent)
+      chordLatchMode: 'latch',                   // 'latch' | 'momentary'
+      noteSustain: false,                        // false = every note is a pluck | true = notes hold while the finger is down
+      noteSustainLevel: 0.6,                     // how loud a held note settles (fraction of its first peak)
+      toneTarget: 'notes',                       // which tone the Options > Tone tab is editing
+      activeStrings: new Map(),
+      onParallel: false                         // wheel: the current chord is the other-quality triad at its root
+    };
+
+    function getVisibleFrets() {
+      // Order follows state.enabledFretIds (user-arrangeable), not the catalog order
+      const list = state.enabledFretIds
+        .map(id => ALL_FRETS.find(f => f.id === id))
+        .filter(Boolean);
+      return list.length > 0 ? list : [ALL_FRETS[0]];
+    }
+
+    // Column geometry leaves a clear central lane for the wheel. Index order remains continuous
+    // from the far left, across the left bank, then across the right bank.
+    function getColumnRect(index, count, width) {
+      const gapW = width * 0.38;
+      const sideW = (width - gapW) / 2;
+      const leftCount = Math.ceil(count / 2);
+      const rightCount = count - leftCount;
+      const visualIndex = displayOpts.mirror ? count - 1 - index : index;
+      if (visualIndex < leftCount) {
+        const colW = sideW / leftCount;
+        return { x: visualIndex * colW, width: colW };
+      }
+      const colW = sideW / Math.max(1, rightCount);
+      return { x: sideW + gapW + (visualIndex - leftCount) * colW, width: colW };
+    }
+
+    function columnIndexAt(x, frets, width) {
+      for (let i = 0; i < frets.length; i++) {
+        const r = getColumnRect(i, frets.length, width);
+        if (x >= r.x && x < r.x + r.width) return i;
+      }
+      return -1; // the central wheel lane is not a strum column
+    }
+
+    // The strum pad's note pills always live in a strum column, never a chord column
+    function resolveActiveStrumIndex(frets) {
+      const cur = frets[state.activeFret];
+      if (cur && !cur.chord) return state.activeFret;
+      return frets.findIndex(f => !f.chord);
+    }
+
+    const getParallelOf = (c) => Scales.parallelOf(c, NOTES);
+
+    function getActiveChord() {
+      const chords = getDiatonicChords();
+      const base = chords[Math.min(state.selectedDegree, chords.length - 1)];
+      return state.onParallel ? getParallelOf(base) : base;
+    }
+
+    function getDiatonicChords() {
+      return Scales.diatonicChords(state.rootIndex, state.scaleKey, NOTES);
+    }
+
+    // Builds N octaves PLUS the exact upper octave root on top so sweeps land on the sweet high root
+    function getActiveArpeggioNotes() {
+      const visibleFrets = getVisibleFrets();
+      const safeIdx = resolveActiveStrumIndex(visibleFrets);
+      if (safeIdx < 0) return { notes: [], patternLen: 1 }; // only chord columns enabled
+      return getArpeggioNotes(visibleFrets[safeIdx].id);
+    }
+
+    // What the column engine (columns.js) needs: the key, the current chord, and a few settings
+    function columnCtx() {
+      return {
+        root: state.rootIndex, scaleId: state.scaleKey, chord: getActiveChord(),
+        baseOctave: state.baseOctave, octaves: state.octavesPerColumn,
+        colorMode: state.colorExtensionMode, degreeMode: displayOpts.degreeMode, noteNames: NOTES
+      };
+    }
+    const getArpeggioNotes = (fretType) => Columns.notes(fretType, columnCtx());
+
+    function midiToName(midi) {
+      return NOTES[midi % 12] + (Math.floor(midi / 12) - 1);
+    }
+
+    // =========================================================
+    // 2. AUDIO ENGINE  ->  moved to synth-engine.js (window.Synth).
+    //    Only the pieces that know about this app's state stay here.
+    // =========================================================
+
+    function pluckNote(midi, velocity = 0.8, when) {
+      playFrequencyWithTone(midiToFreq(midi), state.tone, velocity, when);
+    }
+
+    // Held notes ("Sustain while held"): the engine does the sound, this app supplies its tone and sustain level
+    function startHeldNote(midi, velocity = 0.8) {
+      return Synth.hold(midi, state.tone, { velocity, sustain: state.noteSustainLevel });
+    }
+
+    function releaseAllHeldNotes() {
+      for (const sp of strumPointers.values()) {
+        releaseHeldNote(sp.voice);
+        sp.voice = null;
+      }
+    }
+
+    // A short plucked chord hit (used by the pattern loop). Kept light: fewer partials so
+    // a busy loop does not pile up hundreds of oscillators on an older phone.
+    function pluckChordRow(fretId, row, when) {
+      const rows = getChordRows(fretId);
+      const r = rows[Math.min(row, rows.length - 1)];
+      if (!r) return;
+      const t = state.chordTone;
+      const tone = { ...t, harmonics: Math.min(3, Number(t.harmonics)), shimmer: 0, decay: Math.min(1.4, Number(t.decay)) };
+      const vel = 0.55 / Math.sqrt(r.notes.length / 2);
+      r.notes.forEach(m => playFrequencyWithTone(midiToFreq(m), tone, vel, when, 'chords'));
+    }
+
+
+    // =========================================================
+    // 3. LEFT WHEEL CANVAS
+    // =========================================================
+    // The wheel lives in wheel.js. It draws itself, plays its own notes, and tells us which chord is current.
+    const wheelCanvas = document.getElementById('wheel-canvas');
+    const wheel = ChordWheel.mount(wheelCanvas, {
+      noteNames: NOTES,
+      root: state.rootIndex, scale: state.scaleKey,
+      order: displayOpts.wheelOrder, chordSound: displayOpts.wheelSound, size: displayOpts.wheelScale,
+      chordTone: () => state.chordTone,
+      noteTone: () => state.tone,
+      noteSustain: () => state.noteSustainLevel,
+      // the last chord touched stays current for the columns, even after the finger lifts
+      onChord(sel) {
+        state.selectedDegree = sel.deg;
+        state.onParallel = sel.parallel;
+        drawStrumPad();
+      }
+    });
+
+    // =========================================================
+    // 4. RIGHT STRUMMING FRETBOARD CANVAS
+    // =========================================================
+    const strumCanvas = document.getElementById('strum-canvas');
+    const sCtx = strumCanvas.getContext('2d');
+    let strumAnimating = false;
+    // Every finger on a strum column is tracked on its own: pointerId -> { col, last }
+    const strumPointers = new Map();
+
+    function getStrumGeometry(w, h, stringCount) {
+      const padTop = 32;
+      const padBottom = 16;
+      const usableH = h - padTop - padBottom;
+      const stepY = usableH / Math.max(1, stringCount - 1);
+      return { padTop, padBottom, usableH, stepY };
+    }
+
+    // =========================================================
+    // 4b. CHORD COLUMNS (sustained, held-finger chords)
+    // =========================================================
+    const CHORD_ROW_NAMES = ['Root', '1st', '2nd', '3rd'];
+    const CHORD_SLOTS = 4;               // note slots in the voice (triads use 3, the 4th is muted)
+    const CHORD_GLIDE = 0.04;            // time constant (s) for notes sliding to a new chord/inversion
+    const CHORD_DEFAULT_VOLUME = 0.6;
+    const CHORD_LEVEL_SUM = 2.0;         // total level shared by the sounding notes
+    // Held fingers in press order. [0] is the "lead": its chord is the one sounding.
+    // Extra fingers wait; when the lead lifts, the sound glides to the next finger's chord.
+    const chordTouches = [];
+    let chordVoice = null;
+    let chordLatch = null;               // {fretId, row} of the chord kept sounding in Latch mode
+
+    function chordSignature() {
+      const c = getActiveChord();
+      return c.root + '|' + c.intervals.join(',');
+    }
+
+    function findChordTouch(pointerId) {
+      return chordTouches.find(t => t.pointerId === pointerId) || null;
+    }
+
+    // One row per inversion. Bass is kept in a narrow register so wheel changes move smoothly.
+    function getChordRows(fretId) { return Columns.chordRows(fretId, columnCtx()); }
+
+    function chordColumnGeometry(h, n) {
+      const top = 32, bottom = 8;
+      return { top, bottom, bandH: (h - top - bottom) / n };
+    }
+
+    function chordRowAt(y, h, n) {
+      const { top, bandH } = chordColumnGeometry(h, n);
+      const fromTop = Math.max(0, Math.min(n - 1, Math.floor((y - top) / bandH)));
+      return n - 1 - fromTop; // bottom band = root position
+    }
+
+    // Which chord column / row is under a point? null if it is over a strum column.
+    function chordTargetAt(x, y) {
+      const rect = strumCanvas.getBoundingClientRect();
+      const frets = getVisibleFrets();
+      const col = columnIndexAt(x, frets, rect.width);
+      if (col < 0) return null;
+      const fret = frets[col];
+      if (!fret.chord) return null;
+      return { fretId: fret.id, row: chordRowAt(y, rect.height, getChordRows(fret.id).length) };
+    }
+
+    // The Sine Shaper tone drives the chord voice:
+    //   Harmonics -> one band-limited periodic-wave oscillator per note (cheap even at 12 harmonics)
+    //   Shimmer   -> inharmonic bell partials + a slightly detuned partial per note
+    //   Attack    -> swell time on press
+    //   Decay     -> how long the chord rings after release (a quarter of it)
+    function chordToneSettings(tone) {
+      const harmonics = Math.max(1, Math.min(12, Math.round(Number(tone.harmonics))));
+      const attack = Math.max(0.03, Math.min(0.8, Number(tone.attack)));
+      const release = Math.max(0.2, Math.min(1.2, Number(tone.decay) * 0.25));
+      const real = new Float32Array(harmonics + 1);
+      const imag = new Float32Array(harmonics + 1);
+      let hSum = 0;
+      for (let n = 1; n <= harmonics; n++) { imag[n] = 1 / n; hSum += 1 / n; }
+      const extras = buildPartialsFromTone(tone).filter(([mult]) => !Number.isInteger(mult));
+      const total = hSum + extras.reduce((sum, pt) => sum + pt[1], 0) || 1;
+      return { attack, release, real, imag, hSum, extras, total };
+    }
+
+    function slotNotes(notes, slot) {
+      return notes[Math.min(slot, notes.length - 1)]; // spare slot parks on the top note
+    }
+
+    function startChordVoice(fretId, row, when) {
+      const ctx = ensureAudio();
+      const now = when ? Math.max(when, ctx.currentTime) : ctx.currentTime;
+      const notes = getChordRows(fretId)[row].notes;
+      const fx = fxOf(state.chordTone);
+      const tone = chordToneSettings(state.chordTone);
+      const detuneWeight = fx.detune > 0 ? 0.45 : 0;
+      const chordTotal = tone.total + detuneWeight;
+      const wave = ctx.createPeriodicWave(tone.real, tone.imag);
+      const level = CHORD_LEVEL_SUM / notes.length;
+
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, now);
+      out.gain.linearRampToValueAtTime(CHORD_DEFAULT_VOLUME, now + tone.attack);
+      out.connect(fxBus('chords', state.chordTone));
+
+      const slots = [];
+      for (let i = 0; i < CHORD_SLOTS; i++) {
+        const f0 = midiToFreq(slotNotes(notes, i));
+        const noteGain = ctx.createGain();
+        noteGain.gain.value = i < notes.length ? level : 0;
+        const voiceDest = fxVoice('chords', state.chordTone, out, f0);
+        const pan = connectWithSpread(ctx, noteGain, voiceDest, f0, fx.spread);
+        if (i < notes.length) triggerPluckTransient(ctx, pan || voiceDest, f0, level * 0.45, fx.pluck, now);
+        const oscs = [];
+
+        const main = ctx.createOscillator();
+        main.setPeriodicWave(wave);
+        main.frequency.value = f0;
+        const mainGain = ctx.createGain();
+        mainGain.gain.value = tone.hSum / chordTotal;
+        main.connect(mainGain);
+        mainGain.connect(noteGain);
+        main.start(now);
+        oscs.push({ osc: main, mult: 1 });
+
+        if (fx.detune > 0) {
+          const detOsc = ctx.createOscillator();
+          detOsc.type = 'sine';
+          detOsc.frequency.value = f0;
+          detOsc.detune.value = fx.detune;
+          const detGain = ctx.createGain();
+          detGain.gain.value = detuneWeight / chordTotal;
+          detOsc.connect(detGain);
+          detGain.connect(noteGain);
+          detOsc.start(now);
+          oscs.push({ osc: detOsc, mult: 1 });
+        }
+
+        tone.extras.forEach(([mult, lvl]) => {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = Math.min(18000, f0 * mult);
+          const g = ctx.createGain();
+          g.gain.value = lvl / chordTotal;
+          osc.connect(g);
+          g.connect(noteGain);
+          osc.start(now);
+          oscs.push({ osc, mult });
+        });
+        slots.push({ noteGain, oscs });
+      }
+      return { fretId, row, out, slots, release: tone.release, sig: chordSignature() };
+    }
+
+    // Glide the held notes to a chord / inversion (the note count may change between columns)
+    function retuneChordVoice(voice, fretId, row, when) {
+      const notes = getChordRows(fretId)[row].notes;
+      const level = CHORD_LEVEL_SUM / notes.length;
+      const t = when ? Math.max(when, Synth.ctx.currentTime) : Synth.ctx.currentTime;
+      voice.slots.forEach((slot, i) => {
+        const f0 = midiToFreq(slotNotes(notes, i));
+        slot.oscs.forEach(({ osc, mult }) => {
+          osc.frequency.setTargetAtTime(Math.min(18000, f0 * mult), t, CHORD_GLIDE);
+        });
+        slot.noteGain.gain.setTargetAtTime(i < notes.length ? level : 0, t, CHORD_GLIDE);
+      });
+      voice.fretId = fretId;
+      voice.row = row;
+      voice.sig = chordSignature();
+    }
+
+    function releaseChordVoice(voice, when) {
+      const t = when ? Math.max(when, Synth.ctx.currentTime) : Synth.ctx.currentTime;
+      const rel = voice.release;
+      voice.out.gain.cancelScheduledValues(t);
+      voice.out.gain.setValueAtTime(Math.max(0.0001, voice.out.gain.value), t);
+      voice.out.gain.exponentialRampToValueAtTime(0.0001, t + rel);
+      const stopAt = t + rel + 0.05;
+      voice.slots.forEach(slot => slot.oscs.forEach(({ osc }) => osc.stop(stopAt)));
+      setTimeout(() => { try { voice.out.disconnect(); } catch (_) {} }, (rel + 0.3) * 1000);
+    }
+
+    // Called on every redraw: if the wheel changed chord while a chord is held, glide to it
+    function syncChordVoiceToChord() {
+      if (chordVoice && chordVoice.sig !== chordSignature()) {
+        retuneChordVoice(chordVoice, chordVoice.fretId, chordVoice.row);
+      }
+      // the pattern loop's own sustained chord follows the wheel too
+      if (LP.voice && LP.voice.sig !== chordSignature()) {
+        retuneChordVoice(LP.voice, LP.voice.fretId, LP.voice.row);
+      }
+    }
+
+    function beginChordTouch(e, fret, y) {
+      const rect = strumCanvas.getBoundingClientRect();
+      const row = chordRowAt(y, rect.height, getChordRows(fret.id).length);
+      try { strumCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      const touch = { pointerId: e.pointerId, fretId: fret.id, row, moved: false, startedOnLatched: false };
+
+      if (state.chordLatchMode === 'momentary') {
+        chordTouches.push(touch);
+        if (!chordVoice) {
+          chordVoice = startChordVoice(fret.id, row);
+          loopCapture({ k: 'c', fretId: fret.id, row });
+        }
+        // otherwise the new finger waits until the lead finger lets go
+      } else {
+        touch.startedOnLatched = !!chordLatch && chordLatch.fretId === fret.id && chordLatch.row === row;
+        chordTouches.push(touch);
+        if (!touch.startedOnLatched) {
+          // Latch: the newest press takes over straight away (glide)
+          if (!chordVoice) chordVoice = startChordVoice(fret.id, row);
+          else retuneChordVoice(chordVoice, fret.id, row);
+          chordLatch = { fretId: fret.id, row };
+          loopCapture({ k: 'c', fretId: fret.id, row });
+        }
+      }
+      drawStrumPad();
+    }
+
+    function moveChordTouch(e) {
+      const touch = findChordTouch(e.pointerId);
+      if (!touch) return;
+      const rect = strumCanvas.getBoundingClientRect();
+      const target = chordTargetAt(e.clientX - rect.left, e.clientY - rect.top);
+      if (!target) return; // wandered over a strum column: keep the last chord target
+      if (target.fretId === touch.fretId && target.row === touch.row) return;
+      touch.fretId = target.fretId;
+      touch.row = target.row;
+      touch.moved = true;
+      if (state.chordLatchMode === 'momentary') {
+        if (touch === chordTouches[0] && chordVoice) {
+          retuneChordVoice(chordVoice, touch.fretId, touch.row);
+          loopCapture({ k: 'c', fretId: touch.fretId, row: touch.row });
+        }
+      } else if (chordVoice) {
+        retuneChordVoice(chordVoice, touch.fretId, touch.row);
+        chordLatch = { fretId: touch.fretId, row: touch.row };
+        loopCapture({ k: 'c', fretId: touch.fretId, row: touch.row });
+      }
+      drawStrumPad();
+    }
+
+    function stopChordSound() {
+      if (chordVoice) {
+        loopCapture({ k: 'x' }); // "chord off" moment, used when a recorded pattern replays chords as sustained
+        releaseChordVoice(chordVoice);
+      }
+      chordVoice = null;
+      chordLatch = null;
+    }
+
+    function endChordTouch(pointerId) {
+      const idx = chordTouches.findIndex(t => t.pointerId === pointerId);
+      if (idx < 0) return;
+      const touch = chordTouches[idx];
+      chordTouches.splice(idx, 1);
+
+      if (state.chordLatchMode === 'momentary') {
+        if (chordTouches.length === 0) {
+          stopChordSound();
+        } else if (idx === 0 && chordVoice) {
+          // lead finger lifted while another is down: slide to that finger's chord
+          const next = chordTouches[0];
+          retuneChordVoice(chordVoice, next.fretId, next.row);
+          loopCapture({ k: 'c', fretId: next.fretId, row: next.row });
+        }
+      } else if (touch.startedOnLatched && !touch.moved) {
+        stopChordSound();                      // tapping the sounding chord switches it off
+      }
+      drawStrumPad();
+    }
+
+    function endAllChordTouches() {
+      if (chordTouches.length === 0 && !chordVoice && !chordLatch) return;
+      chordTouches.length = 0;
+      stopChordSound();
+      drawStrumPad();
+    }
+
+    window.addEventListener('blur', endAllChordTouches);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) endAllChordTouches(); });
+
+    function drawChordColumn(fx, fretW, h, fret) {
+      const rows = getChordRows(fret.id);
+      const n = rows.length;
+      const { bottom, bandH } = chordColumnGeometry(h, n);
+      const pad = 3;
+      rows.forEach((r, k) => {
+        const y0 = h - bottom - (k + 1) * bandH;
+        const looped = !!LP.flash && LP.flash.fretId === fret.id && LP.flash.row === k && (performance.now() - LP.flash.at) < 320;
+        const heldByLoop = !!LP.shown && LP.shown.fretId === fret.id && LP.shown.row === k;
+        const isLead = looped || heldByLoop || (!!chordVoice && chordVoice.fretId === fret.id && chordVoice.row === k);
+        const isWaiting = !isLead && chordTouches.some(t => t.fretId === fret.id && t.row === k);
+        sCtx.globalAlpha = isLead ? 0.92 : (isWaiting ? 0.5 : 0.15);
+        sCtx.fillStyle = fret.color;
+        sCtx.fillRect(fx + pad, y0 + pad, fretW - pad * 2, bandH - pad * 2);
+        sCtx.globalAlpha = 1;
+        sCtx.lineWidth = (isLead || isWaiting) ? 2 : 1;
+        sCtx.strokeStyle = fret.color;
+        sCtx.strokeRect(fx + pad, y0 + pad, fretW - pad * 2, bandH - pad * 2);
+        sCtx.fillStyle = isLead ? '#0f172a' : '#f1f5f9';
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        const cx = fx + fretW / 2, cy = y0 + bandH / 2;
+        if (bandH >= 30) {
+          sCtx.font = '700 11px sans-serif';
+          sCtx.fillText(r.label, cx, cy - 7);
+          sCtx.font = '600 9.5px sans-serif';
+          sCtx.fillText(r.names, cx, cy + 7);
+        } else {
+          sCtx.font = '600 9.5px sans-serif';
+          sCtx.fillText(r.names, cx, cy);
+        }
+      });
+    }
+
+    // Scale-degree label for a note, relative to the current key's tonic
+    const fretFrame = (fret) => Columns.frame(fret, columnCtx());
+    const noteDegreeLabel = (midi, fret) => Columns.degreeLabel(midi, fret, columnCtx());
+    const fretLabel = (fret) => Columns.label(fret, columnCtx());
+
+    function capsulePath(cx, cy, pw, ph) {
+      const r = ph / 2;
+      sCtx.beginPath();
+      sCtx.moveTo(cx - pw / 2 + r, cy - r);
+      sCtx.lineTo(cx + pw / 2 - r, cy - r);
+      sCtx.arc(cx + pw / 2 - r, cy, r, -Math.PI / 2, Math.PI / 2);
+      sCtx.lineTo(cx - pw / 2 + r, cy + r);
+      sCtx.arc(cx - pw / 2 + r, cy, r, Math.PI / 2, Math.PI * 1.5);
+      sCtx.closePath();
+    }
+
+    function drawStrumPad() {
+      syncChordVoiceToChord();
+      const rect = strumCanvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      sCtx.clearRect(0, 0, w, h);
+
+      const visibleFrets = getVisibleFrets();
+      const activeIdx = resolveActiveStrumIndex(visibleFrets);
+      if (activeIdx >= 0) state.activeFret = activeIdx;
+      else state.activeFret = Math.min(state.activeFret, visibleFrets.length - 1);
+
+      const touchedCols = new Set([...strumPointers.values()].map(sp => sp.col));
+
+      visibleFrets.forEach((fret, idx) => {
+        const colRect = getColumnRect(idx, visibleFrets.length, w);
+        const fx = colRect.x, fretW = colRect.width;
+        const isCurrent = !fret.chord && (idx === state.activeFret || touchedCols.has(idx));
+        sCtx.fillStyle = isCurrent
+          ? 'rgba(56, 189, 248, 0.13)'
+          : (idx % 2 === 0 ? '#131722' : '#161b28');
+        sCtx.fillRect(fx, 0, fretW, h);
+
+        if (idx > 0) {
+          sCtx.beginPath();
+          sCtx.moveTo(fx, 0);
+          sCtx.lineTo(fx, h);
+          sCtx.lineWidth = 2;
+          sCtx.strokeStyle = '#2d3548';
+          sCtx.stroke();
+        }
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        if (!fret.chord) {
+          sCtx.fillStyle = isCurrent ? fret.color : '#64748b';
+          sCtx.font = isCurrent ? '700 11px sans-serif' : '600 10.5px sans-serif';
+          sCtx.fillText(fretLabel(fret), fx + fretW / 2, 17, fretW - 4);
+        }
+      });
+
+      const now = performance.now();
+
+      // Every strum column shows its own strings and notes (letter + scale degree),
+      // so sliding sideways you can see whether you land on the same note or a new one.
+      visibleFrets.forEach((fret, idx) => {
+        if (fret.chord) return;
+        const colRect = getColumnRect(idx, visibleFrets.length, w);
+        const fx = colRect.x, fretW = colRect.width;
+        const isActiveCol = idx === state.activeFret || touchedCols.has(idx);
+        const { notes, patternLen, rootIdxInPattern } = getArpeggioNotes(fret.id);
+        const stringCount = notes.length;
+        const { padTop, stepY } = getStrumGeometry(w, h, stringCount);
+        const basePillR = Math.max(6, Math.min(11, stepY * 0.42));
+        const fontPx = stringCount >= 18 ? 7.5 : (stringCount > 12 ? 8.5 : 9.5);
+        const cx = fx + fretW / 2;
+
+        for (let i = 0; i < stringCount; i++) {
+          const noteIdx = stringCount - 1 - i; // Highest pitch at top, lowest at bottom
+          const y = padTop + i * stepY;
+          const isOctaveRoot = rootIdxInPattern >= 0 && (noteIdx % patternLen) === rootIdxInPattern;
+          const lastHit = state.activeStrings.get(idx + ':' + noteIdx) || 0;
+          const glow = Math.max(0, 1 - (now - lastHit) / 450);
+
+          sCtx.beginPath();
+          sCtx.moveTo(fx, y);
+          sCtx.lineTo(fx + fretW, y);
+          sCtx.lineWidth = glow > 0 ? 2 + glow * 3 : (isOctaveRoot ? 1.85 : 1.15);
+          sCtx.strokeStyle = glow > 0
+            ? fret.color
+            : (isOctaveRoot ? '#475569' : '#263042');
+          sCtx.stroke();
+
+          // Capsule sized to its label: "G" + scale degree, no octave number
+          const name = NOTES[notes[noteIdx] % 12];
+          const deg = noteDegreeLabel(notes[noteIdx], fret);
+          sCtx.font = `${isOctaveRoot ? '800' : '700'} ${fontPx}px sans-serif`;
+          const nameW = sCtx.measureText(name).width;
+          sCtx.font = `600 ${fontPx - 1}px sans-serif`;
+          const degW = sCtx.measureText(deg).width;
+          const gap = 3;
+          const pw = Math.min(fretW - 6, nameW + degW + gap + 12);
+          const ph = (glow > 0 ? basePillR + glow * 3.2 : basePillR) * 2;
+
+          sCtx.globalAlpha = isActiveCol ? 1 : 0.62;
+          capsulePath(cx, y, pw, ph);
+          sCtx.fillStyle = glow > 0 ? fret.color : (isOctaveRoot ? '#263247' : '#182030');
+          sCtx.fill();
+          sCtx.lineWidth = isOctaveRoot ? 1.6 : 1.15;
+          sCtx.strokeStyle = fret.color;
+          sCtx.stroke();
+
+          const textX = cx - (nameW + gap + degW) / 2;
+          sCtx.textAlign = 'left';
+          sCtx.textBaseline = 'middle';
+          sCtx.font = `${isOctaveRoot ? '800' : '700'} ${fontPx}px sans-serif`;
+          sCtx.fillStyle = glow > 0 ? '#0f172a' : '#f8fafc';
+          sCtx.fillText(name, textX, y);
+          sCtx.font = `600 ${fontPx - 1}px sans-serif`;
+          sCtx.fillStyle = glow > 0 ? '#0f172a' : fret.color;
+          sCtx.fillText(deg, textX + nameW + gap, y);
+          sCtx.globalAlpha = 1;
+        }
+      });
+
+      // Chord columns last: opaque background hides the strum strings behind them
+      visibleFrets.forEach((fret, idx) => {
+        if (!fret.chord) return;
+        const colRect = getColumnRect(idx, visibleFrets.length, w);
+        const fx = colRect.x, fretW = colRect.width;
+        sCtx.fillStyle = '#10141f';
+        sCtx.fillRect(fx, 0, fretW, h);
+        if (idx > 0) {
+          sCtx.beginPath();
+          sCtx.moveTo(fx, 0);
+          sCtx.lineTo(fx, h);
+          sCtx.lineWidth = 2;
+          sCtx.strokeStyle = '#2d3548';
+          sCtx.stroke();
+        }
+        drawChordColumn(fx, fretW, h, fret);
+        sCtx.fillStyle = fret.color;
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        sCtx.font = '700 10.5px sans-serif';
+        sCtx.fillText(fret.label, fx + fretW / 2, 11);
+        sCtx.font = '700 8px sans-serif';
+        sCtx.fillText('CHORD', fx + fretW / 2, 23);
+      });
+
+      const flashing = !!(LP.flash && now - LP.flash.at < 340);
+      if (state.activeStrings.size > 0 || flashing) {
+        for (const [k, t] of state.activeStrings.entries()) {
+          if (now - t > 450) state.activeStrings.delete(k);
+        }
+        if (!strumAnimating) {
+          strumAnimating = true;
+          requestAnimationFrame(() => { strumAnimating = false; drawStrumPad(); });
+        }
+      }
+    }
+
+    function triggerStrumAt(x, y, sp) {
+      const rect = strumCanvas.getBoundingClientRect();
+      const visibleFrets = getVisibleFrets();
+      const hoverCol = columnIndexAt(x, visibleFrets, rect.width);
+      // Sliding across the wheel gap or a chord column keeps this finger on its last strum column
+      if (hoverCol >= 0 && !visibleFrets[hoverCol].chord) sp.col = hoverCol;
+      if (sp.col === null || !visibleFrets[sp.col] || visibleFrets[sp.col].chord) return;
+      state.activeFret = sp.col;
+
+      const { notes } = getArpeggioNotes(visibleFrets[sp.col].id);
+      const stringCount = notes.length;
+      if (stringCount === 0) return;
+      const { padTop, stepY } = getStrumGeometry(rect.width, rect.height, stringCount);
+
+      const clampedY = Math.max(padTop - stepY * 0.45, Math.min(padTop + (stringCount - 1) * stepY + stepY * 0.45, y));
+      const rowIdx = Math.max(0, Math.min(stringCount - 1, Math.round((clampedY - padTop) / stepY)));
+      const noteIdx = stringCount - 1 - rowIdx;
+
+      if (sp.last !== noteIdx || sp.lastCol !== sp.col) {
+        sp.last = noteIdx;
+        sp.lastCol = sp.col;
+        if (state.noteSustain) {
+          releaseHeldNote(sp.voice);               // leaving a string lets it ring out
+          sp.voice = startHeldNote(notes[noteIdx], 0.8);
+        } else {
+          pluckNote(notes[noteIdx], 0.8);
+        }
+        state.activeStrings.set(sp.col + ':' + noteIdx, performance.now());
+        loopCapture({ k: 'n', fretId: visibleFrets[sp.col].id, idx: noteIdx });
+      }
+      drawStrumPad();
+    }
+
+    strumCanvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      ensureAudio();
+      const downRect = strumCanvas.getBoundingClientRect();
+      const downFrets = getVisibleFrets();
+      const downCol = columnIndexAt(e.clientX - downRect.left, downFrets, downRect.width);
+      if (downCol < 0) return; // center wheel lane
+      if (downFrets[downCol].chord) {
+        beginChordTouch(e, downFrets[downCol], e.clientY - downRect.top);
+        return;
+      }
+      if (strumPointers.has(e.pointerId)) return;
+      const sp = { col: null, last: -1, lastCol: -1, voice: null };
+      strumPointers.set(e.pointerId, sp);
+      try { strumCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      triggerStrumAt(e.clientX - downRect.left, e.clientY - downRect.top, sp);
+    });
+
+    strumCanvas.addEventListener('pointermove', (e) => {
+      if (findChordTouch(e.pointerId)) { moveChordTouch(e); return; }
+      const sp = strumPointers.get(e.pointerId);
+      if (!sp) return;
+      const rect = strumCanvas.getBoundingClientRect();
+      triggerStrumAt(e.clientX - rect.left, e.clientY - rect.top, sp);
+    });
+
+    function handleStrumPointerUp(e) {
+      if (findChordTouch(e.pointerId)) { endChordTouch(e.pointerId); return; }
+      const sp = strumPointers.get(e.pointerId);
+      if (sp) releaseHeldNote(sp.voice);
+      if (strumPointers.delete(e.pointerId)) drawStrumPad();
+    }
+
+    window.addEventListener('blur', () => { releaseAllHeldNotes(); strumPointers.clear(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAllHeldNotes(); strumPointers.clear(); } });
+
+    strumCanvas.addEventListener('pointerup', handleStrumPointerUp);
+    strumCanvas.addEventListener('pointercancel', handleStrumPointerUp);
+
+    // =========================================================
+    // 4c. KEY MENU (cross menu pop-up: key + scale / mode)
+    // =========================================================
+    const keyBtn = document.getElementById('key-btn');
+
+    function updateKeyButton() {
+      const t = NOTES[state.rootIndex] + ' ' + SCALES[state.scaleKey].name + ' \u25BE';
+      if (keyBtn.textContent !== t) keyBtn.textContent = t;
+    }
+
+    function openKeyMenu() {
+      if (KeyMenu.isOpen()) return;
+      KeyMenu.open({ title: 'Key & scale', root: state.rootIndex, scale: state.scaleKey, noteNames: NOTES, onChange: applyKey });
+    }
+
+    // Live: fires as you swipe, so the wheel and the columns follow the menu
+    function applyKey(k) {
+      if (k.root === state.rootIndex && k.scale === state.scaleKey) return;
+      state.rootIndex = k.root;
+      state.scaleKey = k.scale;
+      updateKeyButton();
+      wheel.setKey(k.root, k.scale); // clamps the chord, then onChord redraws the columns (and glides a held chord)
+    }
+
+    keyBtn.addEventListener('click', openKeyMenu);
+
+    // =========================================================
+    // 4d. PATTERN LOOP (record a pattern, or auto-cycle chord inversions)
+    // =========================================================
+    // Events are stored as "which string / which chord row", not as pitches, so a pattern
+    // follows whatever chord is selected on the wheel when it plays back.
+    const LP = {
+      bpm: 80,
+      beats: 8,           // length used for the next recording (8 beats at 80 BPM = 6 s)
+      patBeats: 8,        // length of the stored pattern
+      quant: 0.5,         // timing snap in beats (0 = off); 0.5 = half a beat
+      click: 'rec',       // 'rec' = count-in + recording only | 'always' | 'off'
+      events: [],         // { t: beat position, k: 'n' | 'c', fretId, idx | row }
+      mode: 'idle',       // idle | countin | rec | play
+      gridStart: 0, recStart: 0, recEnd: 0, playStart: 0,
+      chordPlay: 'pluck', // how recorded chords replay: 'pluck' (short hits) | 'hold' (sustained, gliding)
+      voice: null,        // the loop's own sustained chord voice (chordPlay = 'hold')
+      shown: null,        // chord row currently highlighted for that voice
+      nextClick: 0, schedTo: 0, timer: null, flash: null, uiKey: ''
+    };
+    const LOOP_COUNT_IN = 4;
+    const LOOP_LOOKAHEAD = 0.14; // seconds scheduled ahead of the audio clock
+    const LOOP_TICK_MS = 25;
+    const cycleOpts = { dir: 'up', perBeat: 1 };
+
+    const loopSpb = () => 60 / LP.bpm;
+
+    function loopClick(when, accent) {
+      const ctx = ensureAudio();
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.frequency.value = accent ? 1568 : 1046;
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(accent ? 0.5 : 0.32, when + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.045);
+      osc.connect(g);
+      g.connect(Synth.master);
+      osc.start(when);
+      osc.stop(when + 0.06);
+    }
+
+    function loopStartTimer() {
+      if (!LP.timer) LP.timer = setInterval(loopTick, LOOP_TICK_MS);
+    }
+    function loopStopTimer() {
+      clearInterval(LP.timer);
+      LP.timer = null;
+    }
+
+    // Called by the strum / chord handlers: stores the hit while a recording is running
+    function loopCapture(ev) {
+      if (LP.mode !== 'countin' && LP.mode !== 'rec') return;
+      if (!Synth.ctx) return;
+      const now = Synth.ctx.currentTime;
+      if (now < LP.recStart || now >= LP.recEnd) return;
+      let beat = (now - LP.recStart) / loopSpb();
+      if (LP.quant > 0) beat = Math.round(beat / LP.quant) * LP.quant;
+      if (beat >= LP.beats) beat -= LP.beats;
+      LP.events.push({ t: Math.max(0, beat), ...ev });
+    }
+
+    function loopReleaseVoice(when) {
+      if (LP.voice) { releaseChordVoice(LP.voice, when); LP.voice = null; }
+      LP.shown = null;
+    }
+
+    function loopPlayEvent(e, when) {
+      const ctx = Synth.ctx;
+      const colIdx = getVisibleFrets().findIndex(f => f.id === e.fretId);
+      const hold = LP.chordPlay === 'hold';
+      let shown = null;
+      if (e.k === 'n') {
+        const midi = getArpeggioNotes(e.fretId).notes[e.idx];
+        if (midi === undefined) return; // string no longer exists (octave count changed)
+        pluckNote(midi, 0.7, when);
+      } else if (e.k === 'x') {
+        // chord let go / tapped off: only matters for sustained playback
+        if (LP.voice) { releaseChordVoice(LP.voice, when); LP.voice = null; }
+      } else if (hold) {
+        const row = Math.min(e.row, getChordRows(e.fretId).length - 1);
+        if (LP.voice) retuneChordVoice(LP.voice, e.fretId, row, when);
+        else LP.voice = startChordVoice(e.fretId, row, when);
+        shown = { fretId: e.fretId, row };
+      } else {
+        if (LP.voice) { releaseChordVoice(LP.voice, when); LP.voice = null; }
+        pluckChordRow(e.fretId, e.row, when);
+      }
+      setTimeout(() => {
+        if (LP.mode !== 'play') return;
+        if (e.k === 'n') {
+          if (colIdx >= 0) state.activeStrings.set(colIdx + ':' + e.idx, performance.now());
+        } else if (e.k === 'x') {
+          LP.shown = null;
+        } else if (hold) {
+          LP.shown = shown;
+        } else {
+          LP.flash = { fretId: e.fretId, row: e.row, at: performance.now() };
+        }
+        drawStrumPad();
+      }, Math.max(0, (when - ctx.currentTime) * 1000));
+    }
+
+    function loopTick() {
+      const ctx = Synth.ctx;
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const horizon = now + LOOP_LOOKAHEAD;
+      const spb = loopSpb();
+
+      if (LP.mode === 'countin' && now >= LP.recStart) {
+        LP.mode = 'rec';
+        // A chord already sounding when recording begins is part of what you hear, so it goes in the loop
+        if (chordVoice && !LP.events.some(ev => ev.k === 'c' && ev.t === 0)) {
+          LP.events.push({ t: 0, k: 'c', fretId: chordVoice.fretId, row: chordVoice.row });
+        }
+      }
+      if (LP.mode === 'rec' && now >= LP.recEnd) {
+        if (LP.events.length === 0) {
+          LP.mode = 'idle';
+          loopStopTimer();
+          updateLoopUI();
+          return;
+        }
+        LP.events.sort((a, b) => a.t - b.t);
+        LP.patBeats = LP.beats;
+        LP.mode = 'play';
+        LP.playStart = LP.recEnd;   // the first repeat follows straight on from the recording
+        LP.schedTo = LP.recEnd;
+        // The loop takes over from here: end any chord still latched / held from live playing
+        if (chordVoice || chordLatch || chordTouches.length) {
+          chordTouches.length = 0;
+          stopChordSound();
+          drawStrumPad();
+        }
+      }
+
+      // metronome clicks, kept on one beat grid from the count-in onwards
+      while (LP.gridStart + LP.nextClick * spb < horizon) {
+        const T = LP.gridStart + LP.nextClick * spb;
+        const inRec = LP.mode === 'countin' || LP.mode === 'rec';
+        const wanted = (inRec && LP.click !== 'off') || (LP.mode === 'play' && LP.click === 'always');
+        if (wanted && T >= now - 0.02) loopClick(Math.max(T, now), LP.nextClick % 4 === 0);
+        LP.nextClick++;
+      }
+
+      if (LP.mode === 'play') {
+        const len = LP.patBeats * spb;
+        const p0 = Math.max(0, Math.floor((LP.schedTo - LP.playStart) / len));
+        const p1 = Math.floor((horizon - LP.playStart) / len);
+        for (let p = p0; p <= p1; p++) {
+          for (const e of LP.events) {
+            const T = LP.playStart + p * len + e.t * spb;
+            if (T >= LP.schedTo && T < horizon) loopPlayEvent(e, T);
+          }
+        }
+        LP.schedTo = horizon;
+      }
+      updateLoopUI();
+    }
+
+    function loopStartRecord() {
+      const ctx = ensureAudio();
+      loopStopTimer();
+      LP.events = [];
+      LP.gridStart = ctx.currentTime + 0.12;
+      LP.recStart = LP.gridStart + LOOP_COUNT_IN * loopSpb();
+      LP.recEnd = LP.recStart + LP.beats * loopSpb();
+      LP.nextClick = 0;
+      LP.mode = 'countin';
+      loopStartTimer();
+      updateLoopUI();
+    }
+
+    function loopPlay() {
+      if (!LP.events.length) return;
+      const ctx = ensureAudio();
+      loopStopTimer();
+      loopReleaseVoice();
+      LP.playStart = ctx.currentTime + 0.1;
+      LP.gridStart = LP.playStart;
+      LP.nextClick = 0;
+      LP.schedTo = LP.playStart;
+      LP.mode = 'play';
+      loopStartTimer();
+      updateLoopUI();
+    }
+
+    function loopStop() {
+      LP.mode = 'idle';
+      loopStopTimer();
+      loopReleaseVoice();
+      updateLoopUI();
+      drawStrumPad();
+    }
+
+    function loopCancelRecord() {
+      LP.events = [];
+      loopStop();
+    }
+
+    function loopClear() {
+      LP.events = [];
+      loopStop();
+    }
+
+    function loopSetBpm(v) {
+      v = Math.max(50, Math.min(180, Math.round(v)));
+      if (LP.mode === 'countin' || LP.mode === 'rec') loopCancelRecord();
+      if (Synth.ctx && LP.mode === 'play') {
+        // keep the same spot in the pattern when the tempo changes
+        const now = Synth.ctx.currentTime;
+        const oldSpb = loopSpb();
+        const patPos = (now - LP.playStart) / oldSpb;
+        const gridPos = (now - LP.gridStart) / oldSpb;
+        LP.bpm = v;
+        LP.playStart = now - patPos * loopSpb();
+        LP.gridStart = now - gridPos * loopSpb();
+        LP.nextClick = Math.ceil((now - LP.gridStart) / loopSpb());
+        LP.schedTo = Math.max(now, LP.schedTo);
+      } else {
+        LP.bpm = v;
+      }
+    }
+
+    // One seamless cycle through the chord column's rows (inversions), then it repeats
+    function loopGenerateCycle() {
+      const chordCol = getVisibleFrets().find(f => f.chord);
+      const fretId = chordCol ? chordCol.id : 'c7';
+      const n = getChordRows(fretId).length;
+      const seq = [];
+      for (let i = 0; i < n; i++) seq.push(i);
+      if (cycleOpts.dir === 'down') seq.reverse();
+      else if (cycleOpts.dir === 'updown') for (let i = n - 2; i >= 1; i--) seq.push(i);
+      const per = cycleOpts.perBeat;
+      LP.events = seq.map((row, s) => ({ t: s / per, k: 'c', fretId, row }));
+      LP.patBeats = seq.length / per;
+      loopPlay();
+    }
+
+    function onLoopButton() {
+      ensureAudio();
+      if (LP.mode === 'countin' || LP.mode === 'rec') loopCancelRecord();
+      else if (LP.mode === 'play') loopStop();
+      else if (LP.events.length) loopPlay();
+      else loopStartRecord();
+    }
+
+    const loopBtn = document.getElementById('loop-btn');
+    const loopClearBtn = document.getElementById('loop-clear-btn');
+
+    const loopBar = document.getElementById('loop-bar');
+
+    // Top-of-pad bar: amber shrinks over the count-in, red shrinks over the recording
+    // (empty = recording is over), green sweeps up once per repeat while the pattern plays.
+    function updateLoopBar() {
+      if (!Synth.ctx || LP.mode === 'idle') { loopBar.style.opacity = '0'; return; }
+      const now = Synth.ctx.currentTime, spb = loopSpb();
+      let frac = 0, color = '#4ade80';
+      if (LP.mode === 'countin') {
+        frac = 1 - (now - LP.gridStart) / (LOOP_COUNT_IN * spb);
+        color = '#fbbf24';
+      } else if (LP.mode === 'rec') {
+        frac = 1 - (now - LP.recStart) / (LP.beats * spb);
+        color = '#f87171';
+      } else {
+        const len = LP.patBeats * spb;
+        frac = (Math.max(0, now - LP.playStart) % len) / len;
+      }
+      loopBar.style.opacity = '1';
+      loopBar.style.background = color;
+      loopBar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, frac)) + ')';
+    }
+
+    function updateLoopUI() {
+      updateLoopBar();
+      let txt = '\u25CF', cls = '';
+      if (LP.mode === 'countin') {
+        const left = Math.ceil((LP.recStart - Synth.ctx.currentTime) / loopSpb());
+        txt = String(Math.max(1, Math.min(LOOP_COUNT_IN, left)));
+        cls = 'countin';
+      } else if (LP.mode === 'rec') {
+        // beats remaining in the recording
+        txt = String(Math.max(1, Math.ceil((LP.recEnd - Synth.ctx.currentTime) / loopSpb())));
+        cls = 'rec';
+      } else if (LP.mode === 'play') {
+        txt = '\u25A0';
+        cls = 'playing';
+      } else if (LP.events.length) {
+        txt = '\u25B6';
+        cls = 'ready';
+      }
+      const key = txt + '|' + cls + '|' + (LP.events.length > 0);
+      if (key === LP.uiKey) return;
+      LP.uiKey = key;
+      loopBtn.textContent = txt;
+      loopBtn.className = 'corner-btn loop-btn ' + cls;
+      loopBtn.title = (cls === 'rec' || cls === 'countin') ? 'Cancel recording' : (cls === 'playing' ? 'Stop pattern' : (txt === '\u25B6' ? 'Play pattern' : 'Record a pattern'));
+      loopClearBtn.style.display = LP.events.length ? 'block' : 'none';
+    }
+
+    loopBtn.addEventListener('click', onLoopButton);
+    loopClearBtn.addEventListener('click', loopClear);
+    document.addEventListener('visibilitychange', () => { if (document.hidden && LP.mode !== 'idle') loopStop(); });
+
+    // ---- Options > Pattern tab wiring ----
+    const patBpmEl = document.getElementById('p-bpm');
+    const patBpmVal = document.getElementById('p-bpm-val');
+    patBpmEl.addEventListener('input', () => {
+      loopSetBpm(Number(patBpmEl.value));
+      patBpmVal.textContent = LP.bpm + ' BPM';
+    });
+    function bindPills(selector, attr, onPick) {
+      document.querySelectorAll(selector).forEach(btn => {
+        btn.addEventListener('click', () => { onPick(btn.dataset[attr]); syncPatternUI(); });
+      });
+    }
+    bindPills('[data-loop-beats]', 'loopBeats', v => { LP.beats = Number(v); });
+    bindPills('[data-loop-quant]', 'loopQuant', v => { LP.quant = Number(v); });
+    bindPills('[data-loop-click]', 'loopClick', v => { LP.click = v; });
+    bindPills('[data-loop-chords]', 'loopChords', v => { LP.chordPlay = v; if (v === 'pluck') { loopReleaseVoice(); drawStrumPad(); } });
+    bindPills('[data-cycle-dir]', 'cycleDir', v => { cycleOpts.dir = v; });
+    bindPills('[data-cycle-rate]', 'cycleRate', v => { cycleOpts.perBeat = Number(v); });
+    document.getElementById('cycle-go').addEventListener('click', () => { ensureAudio(); loopGenerateCycle(); });
+    document.getElementById('pattern-clear').addEventListener('click', loopClear);
+
+    // ---- Options > Display wiring ----
+    function syncDisplayUI() {
+      const mark = (sel, attr, val) => document.querySelectorAll(sel).forEach(b => {
+        b.classList.toggle('active', String(b.dataset[attr]) === String(val));
+      });
+      mark('[data-mirror]', 'mirror', displayOpts.mirror ? 1 : 0);
+      mark('[data-wheel-scale]', 'wheelScale', displayOpts.wheelScale);
+      mark('[data-wheel-order]', 'wheelOrder', displayOpts.wheelOrder);
+      mark('[data-degree-mode]', 'degreeMode', displayOpts.degreeMode);
+      mark('[data-wheel-sound]', 'wheelSound', displayOpts.wheelSound ? 1 : 0);
+      mark('[data-edge]', 'edge', displayOpts.edge);
+    }
+
+    function applyDisplay(save) {
+      document.querySelector('main').classList.toggle('mirrored', displayOpts.mirror);
+      document.documentElement.style.setProperty('--edge', displayOpts.edge + 'px');
+      syncDisplayUI();
+      wheel.configure({ order: displayOpts.wheelOrder, chordSound: displayOpts.wheelSound, size: displayOpts.wheelScale });
+      resizeCanvases();
+      if (save) { try { localStorage.setItem(DISPLAY_KEY, JSON.stringify(displayOpts)); } catch (_) {} }
+    }
+
+    document.querySelectorAll('[data-mirror]').forEach(b => b.addEventListener('click', () => {
+      displayOpts.mirror = b.dataset.mirror === '1'; applyDisplay(true);
+    }));
+    document.querySelectorAll('[data-wheel-scale]').forEach(b => b.addEventListener('click', () => {
+      displayOpts.wheelScale = Number(b.dataset.wheelScale); applyDisplay(true);
+    }));
+    document.querySelectorAll('[data-wheel-order]').forEach(b => b.addEventListener('click', () => {
+      displayOpts.wheelOrder = b.dataset.wheelOrder; applyDisplay(true);
+    }));
+    document.querySelectorAll('[data-degree-mode]').forEach(b => b.addEventListener('click', () => {
+      displayOpts.degreeMode = b.dataset.degreeMode; applyDisplay(true);
+    }));
+    document.querySelectorAll('[data-wheel-sound]').forEach(b => b.addEventListener('click', () => {
+      displayOpts.wheelSound = b.dataset.wheelSound === '1';
+      applyDisplay(true);
+    }));
+    document.querySelectorAll('[data-edge]').forEach(b => b.addEventListener('click', () => {
+      displayOpts.edge = Number(b.dataset.edge); applyDisplay(true);
+    }));
+
+    document.querySelectorAll('[data-note-sustain]').forEach(b => b.addEventListener('click', () => {
+      state.noteSustain = b.dataset.noteSustain === '1';
+      if (!state.noteSustain) releaseAllHeldNotes();
+      syncOptionsUI();
+    }));
+    document.querySelectorAll('[data-sustain-level]').forEach(b => b.addEventListener('click', () => {
+      state.noteSustainLevel = Number(b.dataset.sustainLevel);
+      syncOptionsUI();
+    }));
+
+    function syncPatternUI() {
+      const lenNote = document.getElementById('loop-len-note');
+      if (lenNote) {
+        const secs = (LP.beats * 60 / LP.bpm).toFixed(1);
+        lenNote.textContent = 'Recording lasts ' + secs + ' s (' + LP.beats + ' beats at ' + LP.bpm + ' BPM), after a 4-beat count-in. The bar across the top of the strum pad and the number on the button count it down.';
+      }
+      patBpmEl.value = LP.bpm;
+      patBpmVal.textContent = LP.bpm + ' BPM';
+      const mark = (sel, attr, val) => document.querySelectorAll(sel).forEach(b => {
+        b.classList.toggle('active', String(b.dataset[attr]) === String(val));
+      });
+      mark('[data-loop-beats]', 'loopBeats', LP.beats);
+      mark('[data-loop-quant]', 'loopQuant', LP.quant);
+      mark('[data-loop-click]', 'loopClick', LP.click);
+      mark('[data-loop-chords]', 'loopChords', LP.chordPlay);
+      mark('[data-cycle-dir]', 'cycleDir', cycleOpts.dir);
+      mark('[data-cycle-rate]', 'cycleRate', cycleOpts.perBeat);
+    }
+
+    // =========================================================
+    // 5. OPTIONS MODAL & COLUMN / TONE CONTROLS
+    // =========================================================
+    const optionsModal = document.getElementById('options-modal');
+    const optionsBtn = document.getElementById('options-btn');
+    const closeOptionsBtn = document.getElementById('close-options');
+
+    function openOptionsModal() {
+      syncOptionsUI();
+      optionsModal.classList.add('open');
+    }
+
+    function closeOptionsModal() {
+      optionsModal.classList.remove('open');
+      drawStrumPad();
+    }
+
+    optionsBtn.addEventListener('click', openOptionsModal);
+    closeOptionsBtn.addEventListener('click', closeOptionsModal);
+    optionsModal.addEventListener('click', (e) => {
+      if (e.target === optionsModal) closeOptionsModal();
+    });
+
+    // Tabs inside Options
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // ---------------------------------------------------------
+    // Column chips: tap to toggle, drag to reorder / enable / disable
+    // ---------------------------------------------------------
+    const colActiveBox = document.getElementById('col-active');
+    const colAvailBox  = document.getElementById('col-available');
+    const DRAG_THRESHOLD_PX = 8;
+
+    function refreshAfterColumnChange() {
+      syncOptionsUI();
+      drawStrumPad();
+    }
+
+    function toggleColumn(id) {
+      const idx = state.enabledFretIds.indexOf(id);
+      if (idx >= 0) {
+        if (state.enabledFretIds.length <= 1) return; // keep at least 1 column
+        state.enabledFretIds.splice(idx, 1);
+      } else {
+        state.enabledFretIds.push(id); // new columns join the right end of the row
+      }
+      refreshAfterColumnChange();
+    }
+
+    function renderColumnChips() {
+      colActiveBox.innerHTML = '';
+      colAvailBox.innerHTML = '';
+      state.enabledFretIds.forEach(id => {
+        const fret = ALL_FRETS.find(f => f.id === id);
+        if (fret) colActiveBox.appendChild(makeColumnChip(fret, true));
+      });
+      ALL_FRETS.filter(f => !state.enabledFretIds.includes(f.id))
+        .forEach(f => colAvailBox.appendChild(makeColumnChip(f, false)));
+    }
+
+    function makeColumnChip(fret, isActive) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'col-chip' + (isActive ? ' active' : '');
+      chip.dataset.fretId = fret.id;
+      chip.style.setProperty('--chip-color', fret.color);
+      chip.innerHTML = `<span class="dot" style="background:${fret.color}"></span>${fret.label}${fret.chord ? ' Chord' : ''}`;
+      attachChipInteraction(chip, fret.id);
+      return chip;
+    }
+
+    function attachChipInteraction(chip, id) {
+      let pid = null, startX = 0, startY = 0, dragging = false, ghost = null, drop = null, swallowClick = false;
+
+      chip.addEventListener('contextmenu', e => e.preventDefault());
+
+      // Plain tap / keyboard activation toggles; a finished drag never does.
+      chip.addEventListener('click', () => {
+        if (swallowClick) { swallowClick = false; return; }
+        toggleColumn(id);
+      });
+
+      chip.addEventListener('pointerdown', e => {
+        if (pid !== null) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        pid = e.pointerId;
+        startX = e.clientX;
+        startY = e.clientY;
+        dragging = false;
+        drop = null;
+        try { chip.setPointerCapture(pid); } catch (_) {}
+      });
+
+      chip.addEventListener('pointermove', e => {
+        if (e.pointerId !== pid) return;
+        if (!dragging) {
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_THRESHOLD_PX) return;
+          dragging = true;
+          chip.classList.add('dragging');
+          ghost = chip.cloneNode(true);
+          ghost.classList.remove('dragging');
+          ghost.classList.add('drag-ghost');
+          document.body.appendChild(ghost);
+        }
+        ghost.style.left = e.clientX + 'px';
+        ghost.style.top = e.clientY + 'px';
+        drop = computeDrop(e.clientX, e.clientY, id);
+      });
+
+      function endInteraction(e, cancelled) {
+        if (e.pointerId !== pid) return;
+        pid = null;
+        try { chip.releasePointerCapture(e.pointerId); } catch (_) {}
+        if (!dragging) return; // a tap: the click handler does the toggle
+        dragging = false;
+        swallowClick = true;
+        setTimeout(() => { swallowClick = false; }, 60);
+        if (ghost) { ghost.remove(); ghost = null; }
+        clearDropMarks();
+        if (!cancelled && drop) applyDrop(id, drop);
+        drop = null;
+        refreshAfterColumnChange(); // always re-render to clear the dragging state
+      }
+      chip.addEventListener('pointerup', e => endInteraction(e, false));
+      chip.addEventListener('pointercancel', e => endInteraction(e, true));
+    }
+
+    function clearDropMarks() {
+      colActiveBox.classList.remove('drop-hot');
+      colAvailBox.classList.remove('drop-hot');
+      document.querySelectorAll('.col-chip.insert-before, .col-chip.insert-after').forEach(c => {
+        c.classList.remove('insert-before', 'insert-after');
+      });
+    }
+
+    // Works out where the dragged chip would land and paints the indicator
+    function computeDrop(x, y, id) {
+      clearDropMarks();
+      const pad = 6;
+      const inside = r => x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+
+      if (inside(colActiveBox.getBoundingClientRect())) {
+        const others = [...colActiveBox.querySelectorAll('.col-chip')].filter(c => c.dataset.fretId !== id);
+        let index = others.length;
+        for (let i = 0; i < others.length; i++) {
+          const r = others[i].getBoundingClientRect();
+          if (y < r.top || (y <= r.bottom && x < r.left + r.width / 2)) { index = i; break; }
+        }
+        colActiveBox.classList.add('drop-hot');
+        if (others.length > 0) {
+          if (index < others.length) others[index].classList.add('insert-before');
+          else others[others.length - 1].classList.add('insert-after');
+        }
+        return { zone: 'active', index };
+      }
+      if (inside(colAvailBox.getBoundingClientRect())) {
+        colAvailBox.classList.add('drop-hot');
+        return { zone: 'available' };
+      }
+      return null;
+    }
+
+    function applyDrop(id, drop) {
+      const rest = state.enabledFretIds.filter(f => f !== id);
+      if (drop.zone === 'active') {
+        rest.splice(drop.index, 0, id);
+        state.enabledFretIds = rest;
+      } else if (drop.zone === 'available') {
+        if (rest.length === 0) return; // keep at least 1 column
+        state.enabledFretIds = rest;
+      }
+    }
+
+    // Layout preset buttons
+    document.querySelectorAll('[data-layout]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.enabledFretIds = [...LAYOUT_PRESETS[btn.dataset.layout]];
+        state.activeFret = 0;
+        syncOptionsUI();
+        drawStrumPad();
+      });
+    });
+
+    // Color extension mode buttons (Scale Diatonic vs Fixed Chord Root)
+    document.querySelectorAll('[data-color-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.colorExtensionMode = btn.dataset.colorMode;
+        syncOptionsUI();
+        drawStrumPad();
+      });
+    });
+
+    // Base octave buttons
+    document.querySelectorAll('[data-base-oct]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.baseOctave = Number(btn.dataset.baseOct);
+        syncOptionsUI();
+        drawStrumPad();
+      });
+    });
+
+    // Octave count buttons
+    document.querySelectorAll('[data-octaves]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.octavesPerColumn = Number(btn.dataset.octaves);
+        syncOptionsUI();
+        drawStrumPad();
+      });
+    });
+
+    // Notes and chords each have their own tone; toneTarget says which one the Tone tab edits
+    function toneKeysFor(target) {
+      return target === 'chords'
+        ? { key: 'chordToneKey', tone: 'chordTone' }
+        : { key: 'toneKey', tone: 'tone' };
+    }
+
+    function previewChordTone() {
+      const v = startChordVoice('cTriad', 0);
+      setTimeout(() => releaseChordVoice(v), 750);
+    }
+
+    // Tone preset buttons
+    document.querySelectorAll('[data-tone]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.tone;
+        if (key === 'custom') return;
+        const tk = toneKeysFor(state.toneTarget);
+        state[tk.key] = key;
+        state[tk.tone] = { ...TONE_PRESETS[key] };
+        syncOptionsUI();
+        if (state.toneTarget === 'chords') previewChordTone();
+        else pluckNote(60 + (state.rootIndex % 12), 0.7);
+      });
+    });
+
+    document.querySelectorAll('[data-latch]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        // switching mode while a chord rings: let it go so nothing gets stuck
+        endAllChordTouches();
+        state.chordLatchMode = btn.dataset.latch;
+        syncOptionsUI();
+      });
+    });
+
+    document.querySelectorAll('[data-tone-target]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.toneTarget = btn.dataset.toneTarget;
+        syncOptionsUI();
+      });
+    });
+
+    document.getElementById('tone-copy-btn').addEventListener('click', () => {
+      const from = toneKeysFor(state.toneTarget);
+      const to = toneKeysFor(state.toneTarget === 'chords' ? 'notes' : 'chords');
+      state[to.key] = state[from.key];
+      state[to.tone] = { ...state[from.tone] };
+      syncOptionsUI();
+    });
+
+    function syncOptionsUI() {
+      syncPatternUI();
+      syncDisplayUI();
+      document.querySelectorAll('[data-note-sustain]').forEach(btn => {
+        btn.classList.toggle('active', (btn.dataset.noteSustain === '1') === state.noteSustain);
+      });
+      document.querySelectorAll('[data-sustain-level]').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.sustainLevel) === state.noteSustainLevel);
+      });
+      // Column chips (active row keeps user order, the rest sit in the tray)
+      renderColumnChips();
+
+      // Layout preset highlights
+      document.querySelectorAll('[data-layout]').forEach(btn => {
+        const target = LAYOUT_PRESETS[btn.dataset.layout];
+        const isMatch = target.length === state.enabledFretIds.length &&
+          target.every((id, i) => state.enabledFretIds[i] === id);
+        btn.classList.toggle('active', isMatch);
+      });
+
+      // Color extension mode highlights
+      document.querySelectorAll('[data-color-mode]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.colorMode === state.colorExtensionMode);
+      });
+
+      // Base octave highlights
+      document.querySelectorAll('[data-base-oct]').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.baseOct) === state.baseOctave);
+      });
+
+      // Octave count highlights
+      document.querySelectorAll('[data-octaves]').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.octaves) === state.octavesPerColumn);
+      });
+
+      // Chord column behavior highlights
+      document.querySelectorAll('[data-latch]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.latch === state.chordLatchMode);
+      });
+
+      // Tone preset highlights (for whichever tone is being edited)
+      const tk = toneKeysFor(state.toneTarget);
+      const curToneKey = state[tk.key];
+      const customPill = document.getElementById('custom-tone-pill');
+      customPill.style.display = curToneKey === 'custom' ? 'inline-block' : 'none';
+      document.querySelectorAll('[data-tone]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tone === curToneKey);
+      });
+      document.querySelectorAll('[data-tone-target]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.toneTarget === state.toneTarget);
+      });
+
+      const t = state[tk.tone];
+      const targetName = state.toneTarget === 'chords' ? 'Chords' : 'Notes';
+      document.getElementById('active-tone-summary').textContent =
+        `${targetName} \u2014 Active: ${t.name || 'Custom'} — Attack ${Number(t.attack).toFixed(3)}s, Decay ${Number(t.decay).toFixed(2)}s, Harmonics ${t.harmonics}, Shimmer ${t.shimmer}%${fxSummary(t)}`;
+    }
+
+    // =========================================================
+    // 6. SINE SHAPER  ->  moved to synth-shaper.js (window.SynthShaper). This is just the hookup.
+    // =========================================================
+    document.getElementById('open-shaper-btn').addEventListener('click', () => {
+      const ks = toneKeysFor(state.toneTarget);
+      optionsModal.classList.remove('open');
+      SynthShaper.open({
+        tone: state[ks.tone],
+        label: (state.toneTarget === 'chords' ? 'CHORD' : 'NOTE') + ' tone',
+        bus: 'preview',
+        onApply(tone, presetKey) {
+          const k = toneKeysFor(state.toneTarget);
+          if (presetKey) {
+            state[k.key] = presetKey;
+            state[k.tone] = { ...TONE_PRESETS[presetKey] };
+          } else {
+            state[k.key] = 'custom';
+            state[k.tone] = { ...tone, name: 'Custom Tone' };
+          }
+        },
+        onClose() { openOptionsModal(); }
+      });
+    });
+
+
+    // =========================================================
+    // 6b. KEYBOARD SHORTCUTS
+    //   hold 1-6 = I..vi, ~ (or 7) = vii deg; Shift = the other triad at that root
+    //   Space / Esc = stop a latched chord column
+    // Keys are matched by physical position (event.code) so Shift never changes the key.
+    // =========================================================
+    const KEY_TO_DEGREE = {
+      Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5,
+      Backquote: 6, Digit7: 6
+    };
+
+    // Hold a number key = hold that chord's button (Shift = the other triad at that root)
+    function pressChordKey(code, deg, other) { wheel.pressChord('k:' + code, deg, other); }
+    window.addEventListener('keyup', (e) => { wheel.release('k:' + e.code); });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const t = e.target;
+      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+      if (optionsModal.classList.contains('open') || SynthShaper.isOpen() || KeyMenu.isOpen()) return;
+
+      if (e.code === 'KeyL') {
+        if (!e.repeat) onLoopButton();
+      } else if (e.code === 'KeyM') {
+        e.preventDefault();
+        if (!e.repeat) openKeyMenu();
+      } else if (e.code in KEY_TO_DEGREE) {
+        e.preventDefault();
+        if (e.repeat) return;
+        ensureAudio();
+        pressChordKey(e.code, KEY_TO_DEGREE[e.code], e.shiftKey);
+      } else if (e.code === 'Space' || e.code === 'Escape') {
+        if (e.code === 'Space') e.preventDefault();
+        if (e.repeat) return;
+        chordTouches.length = 0;
+        stopChordSound();
+        drawStrumPad();
+      }
+    });
+
+    // =========================================================
+    // 7. RESPONSIVE CANVAS SCALING & FULLSCREEN
+    // =========================================================
+    function resizeCanvases() {
+      [strumCanvas].forEach((canvas) => {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      });
+      wheel.resize();
+      drawStrumPad();
+    }
+    window.addEventListener('resize', resizeCanvases);
+    window.addEventListener('orientationchange', () => setTimeout(resizeCanvases, 250));
+
+    const fsBtn = document.getElementById('fs-btn');
+    const fsRoot = document.documentElement;
+    const fsSupported = !!(fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen);
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+    function syncFsButton() {
+      fsBtn.textContent = isFullscreen() ? '✕ Exit' : '⛶ Full';
+      setTimeout(resizeCanvases, 150);
+    }
+    async function toggleFullscreen() {
+      try {
+        if (!isFullscreen()) {
+          const req = fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen;
+          await req.call(fsRoot);
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        } else {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          await exit.call(document);
+        }
+      } catch (err) {
+        console.warn('Fullscreen failed:', err);
+      }
+    }
+    if (fsSupported) {
+      fsBtn.addEventListener('click', toggleFullscreen);
+      document.addEventListener('fullscreenchange', syncFsButton);
+      document.addEventListener('webkitfullscreenchange', syncFsButton);
+    } else {
+      fsBtn.style.display = 'none';
+    }
+
+    applyDisplay(false);
+    updateKeyButton();
+    syncOptionsUI();
+    updateLoopUI();
+  </script>
+</body>
+</html>
