@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Chord board drop-in example</title>
+  <style>
+    body { background:#0f1117; color:#f1f5f9; font-family:system-ui,sans-serif; margin:0;
+           -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+    /* the board fills the screen height exactly; everything else sits below it (scroll by grabbing the page edge) */
+    #stage { box-sizing:border-box; height:100vh; height:100dvh; padding:10px 12px; display:flex; flex-direction:column; }
+    #bar { flex:none; display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+    #wrap { position:relative; flex:1 1 0; min-height:0; width:100%; max-width:680px; }
+    #board { position:absolute; inset:0; width:100%; height:100%; display:block; background:#0b0e14; border-radius:12px; }
+    #below { padding:4px 12px 40px; max-width:680px; }
+    button { background:#1d4ed8; color:#fff; border:0; border-radius:8px; padding:6px 12px; font-size:13px; cursor:pointer; }
+    table { border-collapse:collapse; font-size:13px; margin-top:8px; }
+    td, th { padding:4px 10px; text-align:left; border-bottom:1px solid #243049; }
+    th { color:#7dd3fc; font-weight:600; }
+    .k { color:#a5b4fc; } .c { color:#fcd34d; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="bar">
+      <button id="key">Key &amp; scale…</button>
+      <button id="tone">Shape the sound…</button>
+      <button id="fs">Fullscreen</button>
+    </div>
+    <div id="wrap"><canvas id="board"></canvas></div>
+  </div>
+
+  <div id="below">
+    <p>The board only picks the chord (and plays single notes). The key menu sets the key, the shaper sets the sound, and the table (from columns.js) shows the notes of the current chord.</p>
+    <div id="themePanel" style="margin:4px 0 12px"></div>
+    <p id="now"></p>
+    <table id="cols"></table>
+    <pre id="log" style="color:#94a3b8;font-size:11px;max-height:90px;overflow:auto"></pre>
+  </div>
+
+  <script src="scales.js"></script>
+  <script src="theme.js"></script>
+  <script src="key-menu.js"></script>
+  <script src="synth-engine.js"></script>
+  <script src="synth-controls.js"></script>
+  <script src="synth-shaper.js"></script>
+  <script src="chord-board.js"></script>
+  <script src="columns.js"></script>
+  <script>
+    const NAMES = Scales.noteNamesFlat;
+    let key = { root: 0, scale: 'ionian' };
+    let tone = { ...Synth.presets.harp };
+
+    Theme.mountPanel(document.getElementById('themePanel'));
+    function paintPage(t) {
+      const light = t.base === 'light';
+      document.body.style.background = light ? '#eef2f8' : '#0f1117';
+      document.body.style.color = light ? '#0f172a' : '#f1f5f9';
+      document.getElementById('board').style.background = light ? '#ffffff' : '#0b0e14';
+    }
+    Theme.subscribe(paintPage);
+    paintPage(Theme.get());
+
+    // the notes of the current chord, shown by columns.js (a follower of the board)
+    const SHOW = ['core1357', 'triad', 'scale', 'chScale'];
+    function refresh(chord) {
+      const ctx = { root: key.root, scaleId: key.scale, chord, baseOctave: 3, octaves: 1, colorMode: 'diatonic', degreeMode: 'frame', noteNames: NAMES };
+      document.getElementById('now').innerHTML = 'Key <b>' + NAMES[key.root] + ' ' + Scales.byId[key.scale].name + '</b> &middot; current chord <b>' + chord.triadName + '</b>' + (chord.inKey ? '' : ' (outside the key)');
+      document.getElementById('cols').innerHTML = '<tr><th>Column</th><th>Notes (number)</th></tr>' + SHOW.map(id => {
+        const col = Columns.byId[id];
+        const notes = Columns.notes(id, ctx).notes.map(m => NAMES[m % 12] + ' <span class="' + (Columns.frame(col, ctx) === 'key' ? 'k' : 'c') + '">' + Columns.degreeLabel(m, col, ctx) + '</span>');
+        return '<tr><td>' + Columns.label(col, ctx) + '</td><td>' + notes.join(' &nbsp; ') + '</td></tr>';
+      }).join('');
+    }
+
+    const board = ChordBoard.mount(document.getElementById('board'), {
+      noteNames: NAMES, root: key.root, scale: key.scale, bus: 'board',
+      chordTone: () => tone,
+      onChord: (sel) => refresh(sel.chord),
+      onEvent: (ev) => { const l = document.getElementById('log'); l.textContent = JSON.stringify(ev) + '\n' + l.textContent.slice(0, 600); },
+      onKeyRequest: openMenu
+    });
+    new ResizeObserver(() => board.resize()).observe(document.getElementById('wrap'));
+
+    function openMenu() {
+      KeyMenu.open({ root: key.root, scale: key.scale, noteNames: NAMES,
+        onChange(k) { key = { root: k.root, scale: k.scale }; board.setKey(k.root, k.scale); } });
+    }
+    document.getElementById('key').addEventListener('click', openMenu);
+    document.getElementById('tone').addEventListener('click', () => {
+      SynthShaper.open({ tone, label: 'chord board', bus: 'board', onApply(t) { tone = t; } });
+    });
+    refresh(board.getChord());
+
+    // fullscreen for the whole page (the key menu and shaper pop-ups stay visible)
+    const fsBtn = document.getElementById('fs');
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+    fsBtn.addEventListener('click', () => {
+      const el = document.documentElement;
+      if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else if (el.requestFullscreen || el.webkitRequestFullscreen) (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+      else alert('This browser cannot show a web page fullscreen. On an iPhone: Share > Add to Home Screen, then open it from there.');
+    });
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => {
+      fsBtn.textContent = fsEl() ? 'Exit fullscreen' : 'Fullscreen';
+    }));
+  </script>
+</body>
+</html>

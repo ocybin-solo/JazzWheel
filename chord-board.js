@@ -9,14 +9,15 @@
  *     root: 0, scale: 'ionian',                 // the key
  *     noteNames: ['C','Db',...],                // default: flats
  *     rows: ['maj','min','7','maj7','m7','m7b5','dim','dim7','aug','sus4'],   // all shown at once, bottom to top (Scales.QUALITIES ids)
- *     span: 'auto',                             // 'auto' | 7 | 12 columns ('auto' = 7 when the key's chords fit, else 12)
+ *     span: 12,                                 // 12 columns (default) | 7 | 'auto' (7 when the key's chords fit in seven neighbouring fifths, else 12)
  *     chordSound: true,                         // false = the board only selects (silent)
  *     bus: 'board',                             // effects bus name for its sound
  *     chordTone: () => tone,  chordSustain: 0.7,
+ *     noteTone: () => tone2,  noteSustain: 0.7,  noteBus: 'board-notes',   // the top row of 12 single notes (default: the chord tone)
  *     theme: { shading: 'spectrum' },           // look overrides for this board only (see theme.js)
  *     onChord(sel) { },                         // current chord changed: sel = { chord, quality, deg, inversion, reason }
  *                                               // (the four rows under the chords play the SELECTED chord's inversions)
- *     onEvent(ev) { },                          // every press / release: chordOn { id, root, quality, inversion, name, midis, key, degree } / chordOff { id }
+ *     onEvent(ev) { },                          // every press / release: chordOn { id, root, quality, inversion, name, midis, key, degree } / chordOff { id } / noteOn { id, midi, pc, name, key } / noteOff { id }
  *     onKeyRequest() { }                        // the key button was tapped (open a KeyMenu, say)
  *   });
  *
@@ -58,7 +59,7 @@
     let names = opts.noteNames || Scales.noteNamesFlat;
     let rootIdx = opts.root || 0, scaleId = opts.scale || 'ionian';
     let rows = (opts.rows || DEFAULT_ROWS).filter(q => Scales.QUALITIES[q]);
-    let span = opts.span || 'auto';
+    let span = opts.span || 12;
     let chordSound = opts.chordSound !== false;
     let tid = 0;
     const touches = new Map();     // pointer id (or a code id) -> { target, voices, evId }
@@ -96,12 +97,13 @@
     // ---- layout ----
     function getMetrics() {
       const r = canvas.getBoundingClientRect();
-      const W = r.width, H = r.height, gx = 6, gy = 6, top = 34, hdr = 18, invGap = 18, invCount = 4;
-      const win = getWindow(), n = rows.length, gridTop = top + hdr;
-      const ch = (H - gy - gridTop - invGap) / (n + invCount);            // chord rows, a label strip, then four inversion rows
+      const W = r.width, H = r.height, gx = 6, gy = 6, top = 34, hdr = 14, invPad = 6;
+      const win = getWindow(), n = rows.length;
+      const ch = (H - gy - top - hdr - invPad) / (n + 2.3);               // notes row, numeral strip, chord rows, inversion row (1.3 tall)
+      const notesY = top, hdrY = top + ch, gridTop = hdrY + hdr;
       return {
-        W, H, gx, gy, top, hdr, win, n, invGap, invCount, gridTop, ch,
-        cw: (W - 2 * gx) / win.n, invTop: gridTop + n * ch + invGap,
+        W, H, gx, gy, top, hdr, win, n, ch, notesY, hdrY, gridTop, cw: (W - 2 * gx) / win.n,
+        invTop: gridTop + n * ch + invPad, invH: ch * 1.3,
         keyBtn: { x: 8, y: 6, w: 92, h: 22 }
       };
     }
@@ -110,14 +112,15 @@
     function targetAt(x, y, m) {
       const p = { x, y };
       if (inRect(p, m.keyBtn)) return { kind: 'key', key: 'key' };
-      if (x < m.gx || x >= m.W - m.gx || y < m.gridTop || y >= m.H - m.gy) return null;
-      if (y >= m.invTop) {                                                // inversions of the selected chord
-        const k = Math.floor((y - m.invTop) / m.ch), chord = chordOf(sel.pc, sel.qid);
+      if (x < m.gx || x >= m.W - m.gx || y < m.notesY || y >= m.H - m.gy) return null;
+      if (y >= m.invTop) {                                                // the inversion row, pinned to the bottom
+        const k = Math.floor((x - m.gx) / ((m.W - 2 * m.gx) / 4)), chord = chordOf(sel.pc, sel.qid);
         return k < (chord.seventh ? 4 : 3) ? { kind: 'inv', k, chord, key: 'inv:' + k } : null;
       }
-      if (y >= m.gridTop + m.n * m.ch) return null;                       // the label strip
-      const i = Math.floor((x - m.gx) / m.cw), r = m.n - 1 - Math.floor((y - m.gridTop) / m.ch);
-      return makeTarget(pcAt((m.win.start + i) % 12), rows[r]);
+      const i = Math.floor((x - m.gx) / m.cw), pc = pcAt((m.win.start + i) % 12);
+      if (y < m.hdrY) return { kind: 'note', pc, key: 'n:' + pc };       // the row of single notes, on top
+      if (y < m.gridTop || y >= m.gridTop + m.n * m.ch) return null;
+      return makeTarget(pc, rows[m.n - 1 - Math.floor((y - m.gridTop) / m.ch)]);
     }
 
     // ---- theme ----
@@ -161,6 +164,22 @@
       ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 0.5);
     }
 
+    // the notes of every chord that is being held right now: pc -> { root, bass }
+    function sounding() {
+      const out = new Map();
+      touches.forEach(t => {
+        const tg = t.target;
+        if (!tg || !t.evId || (tg.kind !== 'chord' && tg.kind !== 'inv')) return;
+        chordMidis(tg.chord, tg.kind === 'inv' ? tg.k : 0).forEach((mi, j) => {
+          const pc = mi % 12, o = out.get(pc) || { root: false, bass: false };
+          if (pc === tg.chord.root) o.root = true;
+          if (j === 0) o.bass = true;
+          out.set(pc, o);
+        });
+      });
+      return out;
+    }
+
     function draw() {
       const m = getMetrics(), t = theme(), P = makePalette(t, Scales.hue(scaleId));
       ctx.clearRect(0, 0, m.W, m.H);
@@ -171,6 +190,7 @@
       touches.forEach(tc => { if (tc.target) pressed.add(tc.target.key); });
       const curKey = sel.pc + ':' + sel.qid;
       const kc = chordsOfKey(), homeFp = fp(rootIdx), ops = [];
+      const keyPcs = new Set(Scales.byId[scaleId].intervals.map(iv => (rootIdx + iv) % 12)), soundNow = sounding();
 
       for (let i = 0; i < m.win.n; i++) {
         const f = (m.win.start + i) % 12, pc = pcAt(f);
@@ -180,7 +200,26 @@
         if (keyChord) {                                     // the numeral of each chord of the key above its column
           ctx.fillStyle = P.text(h, 45, 74);
           ctx.font = '600 10px sans-serif';
-          ctx.fillText(keyChord.numeral, x + w / 2, m.top + m.hdr / 2);
+          ctx.fillText(keyChord.numeral, x + w / 2, m.hdrY + m.hdr / 2);
+        }
+        {                                                   // the single note of this column, in the top row
+          const nIn = keyPcs.has(pc), snd = soundNow.get(pc), isP = pressed.has('n:' + pc), on = !!snd || isP;
+          const y = m.notesY + 2, hh = m.ch - 4, s0 = (nIn || on) ? 0 : Math.min(w, hh) * 0.1;
+          const nx = x + s0, ny = y + s0, nw = w - 2 * s0, nh = hh - 2 * s0, g0 = nIn ? P.bright(dist) : 0;
+          ops.push({ lit: on, fn() {
+            ctx.save();
+            if (on) { ctx.shadowColor = P.line(h, 95, 58, 0.5); ctx.shadowBlur = 12; }
+            pill(nx, ny, nw, nh, 7);
+            ctx.fillStyle = isP ? P.fill(h, 78, 40) : snd ? P.fill(h, snd.root ? 74 : 64, snd.root ? 36 : 28) : nIn ? P.fill(h, 40 + 24 * g0, 13 + 13 * g0) : P.fill(P.hue, 24, 8);
+            ctx.fill();
+            ctx.lineWidth = snd && snd.bass ? 3 : (on ? 2.4 : 1.4);
+            ctx.strokeStyle = isP ? P.line(h, 100, 88) : snd ? P.line(h, 100, snd.bass ? 94 : 80, 0.95) : nIn ? P.line(h, 75, 56 + 14 * g0, 0.28 + 0.5 * g0) : P.line(P.hue, 35, 40, 0.3);
+            ctx.stroke();
+            ctx.restore();
+            ctx.fillStyle = on ? P.text(h, 30, 100) : (nIn ? P.text(h, 55, 90) : P.text(P.hue, 22, 58));
+            ctx.font = '700 ' + Math.max(8, Math.min(15, nh * 0.6, (nw - 4) / (Math.max(2, names[pc].length) * 0.7))).toFixed(1) + 'px sans-serif';
+            ctx.fillText(names[pc], nx + nw / 2, ny + nh / 2 + 0.5);
+          } });
         }
         rows.forEach((qid, r) => {
           const chord = chordOf(pc, qid), key = pc + ':' + qid;
@@ -202,7 +241,7 @@
             ctx.fillStyle = fill; ctx.fill();
             ctx.lineWidth = lw; ctx.strokeStyle = stroke; ctx.stroke();
             ctx.restore();
-            const label = chord.triadName;
+            const label = cw2 < 40 ? (Q[qid].s || 'maj') : chord.triadName;   // narrow cells: the quality only (the root is named in the top row)
             ctx.fillStyle = lit ? P.text(h, 30, 100) : (chord.inKey ? P.text(h, 55, 90) : P.text(P.hue, 22, 58));
             ctx.font = '700 ' + Math.max(8, Math.min(15, ch2 * 0.6, (cw2 - 4) / (Math.max(3, label.length) * 0.62))).toFixed(1) + 'px sans-serif';
             ctx.fillText(label, cx + cw2 / 2, cy + ch2 / 2 + 0.5);
@@ -211,26 +250,25 @@
       }
       ops.sort((a, b) => (a.lit ? 1 : 0) - (b.lit ? 1 : 0)).forEach(o => o.fn());
 
-      // the inversions of the selected chord, below the chord grid
+      // the inversions of the selected chord: one row, pinned to the bottom
       const sc = chordOf(sel.pc, sel.qid), sv = sc.seventh ? sc.intervals : sc.triad;
-      const sd = mod12(fp(sc.root) - homeFp), sh = P.hueAt(sd > 6 ? sd - 12 : sd);
-      ctx.fillStyle = P.text(sh, 40, 72);
-      ctx.font = '600 10px sans-serif';
-      ctx.fillText('Inversions of ' + sc.triadName, m.W / 2, m.gridTop + m.n * m.ch + m.invGap / 2);
-      for (let k = 0; k < m.invCount; k++) {
+      const sd = mod12(fp(sc.root) - homeFp), sh = P.hueAt(sd > 6 ? sd - 12 : sd), kw = (m.W - 2 * m.gx) / 4;
+      for (let k = 0; k < 4; k++) {
         const ok = k < sv.length, down = pressed.has('inv:' + k), cur = ok && k === (sel.inv || 0);
-        const x = m.gx + 2, y = m.invTop + k * m.ch + 2, w = m.W - 2 * m.gx - 4, hh = m.ch - 4;
-        pill(x, y, w, hh, 7);
+        const x = m.gx + k * kw + 2, y = m.invTop + 2, w = kw - 4, hh = m.invH - 4;
+        pill(x, y, w, hh, 8);
         ctx.fillStyle = down ? P.fill(sh, 78, 40) : cur ? P.fill(sh, 70, 30) : ok ? P.fill(sh, sc.inKey ? 52 : 30, sc.inKey ? 22 : 12) : P.fill(P.hue, 24, 8, 0.5);
         ctx.fill();
         ctx.lineWidth = down || cur ? 2.4 : 1.4;
         ctx.strokeStyle = down ? P.line(sh, 100, 88) : cur ? P.line(sh, 95, 76, 0.95) : ok ? P.line(sh, 75, 60, 0.5) : P.line(P.hue, 35, 40, 0.2);
         ctx.stroke();
-        if (!ok) continue;                                   // a triad has three inversions; the fourth row stays empty
-        const order = sv.slice(k).concat(sv.slice(0, k)).map(v => names[mod12(sc.root + v)]).join('  ');
+        if (!ok) continue;                                   // a triad has three inversions; the fourth button stays empty
+        const order = sv.slice(k).concat(sv.slice(0, k)).map(v => names[mod12(sc.root + v)]).join(' ');
         ctx.fillStyle = down || cur ? P.text(sh, 30, 100) : P.text(sh, 55, 88);
-        ctx.font = '700 ' + Math.max(8, Math.min(15, hh * 0.55)).toFixed(1) + 'px sans-serif';
-        ctx.fillText((k ? ['1st', '2nd', '3rd'][k - 1] : 'Root') + '   ' + order, x + w / 2, y + hh / 2 + 0.5);
+        ctx.font = '700 ' + Math.max(9, Math.min(14, hh * 0.3)).toFixed(1) + 'px sans-serif';
+        ctx.fillText(k ? ['1st', '2nd', '3rd'][k - 1] : 'Root', x + w / 2, y + hh * 0.36);
+        ctx.font = '600 ' + Math.max(8, Math.min(12, hh * 0.24, (w - 6) / (order.length * 0.62))).toFixed(1) + 'px sans-serif';
+        ctx.fillText(order, x + w / 2, y + hh * 0.68);
       }
 
       button(P, m.keyBtn, names[rootIdx] + ' ' + Scales.byId[scaleId].short, pressed.has('key'));
@@ -245,6 +283,16 @@
 
     function enter(touch, target, id) {
       touch.target = target; touch.voices = []; touch.evId = null;
+      if (target && target.kind === 'note') {                      // a single note (octave 4); it does not change the selected chord
+        const midi = 60 + target.pc, evId = id + '#' + (++tid);
+        if (chordSound) {
+          touch.voices.push(Synth.hold(midi, val(opts.noteTone) || val(opts.chordTone) || Synth.presets.harp,
+            { velocity: 0.6, sustain: val(opts.noteSustain) || val(opts.chordSustain) || 0.7, bus: opts.noteBus || (opts.bus || 'board') + '-notes' }));
+        }
+        touch.evId = evId; touch.evType = 'note';
+        emit({ type: 'noteOn', id: evId, midi, pc: target.pc, name: names[target.pc], key: keyCtx(), sounding: chordSound });
+        return;
+      }
       if (!target || (target.kind !== 'chord' && target.kind !== 'inv')) return;
       const inv = target.kind === 'inv' ? target.k : 0, chord = target.chord;
       const evId = id + '#' + (++tid), midis = chordMidis(chord, inv);
@@ -255,7 +303,7 @@
           Synth.hold(mi, val(opts.chordTone) || Synth.presets.harp,
                      { velocity: vel, sustain: val(opts.chordSustain) || 0.7, bus: opts.bus || 'board' })));
       }
-      touch.evId = evId;
+      touch.evId = evId; touch.evType = 'chord';
       emit({ type: 'chordOn', id: evId, root: chord.root, quality: chord.qualityId, inversion: inv, name: chord.triadName,
              midis, key: keyCtx(), degree: chord.degree, sounding: chordSound });
       emitChord(inv ? 'inversion' : 'touch');
@@ -264,7 +312,7 @@
     function leave(touch) {
       touch.voices.forEach(v => Synth.release(v));
       touch.voices = [];
-      if (touch.evId) emit({ type: 'chordOff', id: touch.evId });
+      if (touch.evId) emit({ type: touch.evType === 'note' ? 'noteOff' : 'chordOff', id: touch.evId });
       touch.evId = null;
     }
     function releaseAll() { touches.forEach(t => leave(t)); }
