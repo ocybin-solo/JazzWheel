@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chord board drop-in example</title>
+  <style>
+    body { background:#0f1117; color:#f1f5f9; font-family:system-ui,sans-serif; margin:0; padding:12px; }
+    #board { display:block; width:100%; max-width:680px; height:300px; background:#0b0e14; border-radius:12px; }
+    button { background:#1d4ed8; color:#fff; border:0; border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer; margin:0 6px 8px 0; }
+    table { border-collapse:collapse; font-size:13px; margin-top:8px; }
+    td, th { padding:4px 10px; text-align:left; border-bottom:1px solid #243049; }
+    th { color:#7dd3fc; font-weight:600; }
+    .k { color:#a5b4fc; } .c { color:#fcd34d; }
+  </style>
+</head>
+<body>
+  <h3>Chord board drop-in example</h3>
+  <p>The board only picks the chord. The key menu sets the key, the shaper sets the sound, and the table (from columns.js) shows the notes of the current chord.</p>
+  <button id="key">Key &amp; scale…</button>
+  <button id="tone">Shape the sound…</button>
+  <div id="themePanel" style="margin:4px 0 12px"></div>
+  <canvas id="board"></canvas>
+  <p id="now"></p>
+  <table id="cols"></table>
+  <pre id="log" style="color:#94a3b8;font-size:11px;max-height:90px;overflow:auto"></pre>
+
+  <script src="scales.js"></script>
+  <script src="theme.js"></script>
+  <script src="key-menu.js"></script>
+  <script src="synth-engine.js"></script>
+  <script src="synth-controls.js"></script>
+  <script src="synth-shaper.js"></script>
+  <script src="chord-board.js"></script>
+  <script src="columns.js"></script>
+  <script>
+    const NAMES = Scales.noteNamesFlat;
+    let key = { root: 0, scale: 'ionian' };
+    let tone = { ...Synth.presets.harp };
+
+    Theme.mountPanel(document.getElementById('themePanel'));
+    function paintPage(t) {
+      const light = t.base === 'light';
+      document.body.style.background = light ? '#eef2f8' : '#0f1117';
+      document.body.style.color = light ? '#0f172a' : '#f1f5f9';
+      document.getElementById('board').style.background = light ? '#ffffff' : '#0b0e14';
+    }
+    Theme.subscribe(paintPage);
+    paintPage(Theme.get());
+
+    // the notes of the current chord, shown by columns.js (a follower of the board)
+    const SHOW = ['core1357', 'triad', 'scale', 'chScale'];
+    function refresh(chord) {
+      const ctx = { root: key.root, scaleId: key.scale, chord, baseOctave: 3, octaves: 1, colorMode: 'diatonic', degreeMode: 'frame', noteNames: NAMES };
+      document.getElementById('now').innerHTML = 'Key <b>' + NAMES[key.root] + ' ' + Scales.byId[key.scale].name + '</b> &middot; current chord <b>' + chord.triadName + '</b>' + (chord.inKey ? '' : ' (outside the key)');
+      document.getElementById('cols').innerHTML = '<tr><th>Column</th><th>Notes (number)</th></tr>' + SHOW.map(id => {
+        const col = Columns.byId[id];
+        const notes = Columns.notes(id, ctx).notes.map(m => NAMES[m % 12] + ' <span class="' + (Columns.frame(col, ctx) === 'key' ? 'k' : 'c') + '">' + Columns.degreeLabel(m, col, ctx) + '</span>');
+        return '<tr><td>' + Columns.label(col, ctx) + '</td><td>' + notes.join(' &nbsp; ') + '</td></tr>';
+      }).join('');
+    }
+
+    const board = ChordBoard.mount(document.getElementById('board'), {
+      noteNames: NAMES, root: key.root, scale: key.scale, bank: 'triads', bus: 'board',
+      chordTone: () => tone,
+      onChord: (sel) => refresh(sel.chord),
+      onEvent: (ev) => { const l = document.getElementById('log'); l.textContent = JSON.stringify(ev) + '\n' + l.textContent.slice(0, 600); },
+      onKeyRequest: openMenu
+    });
+
+    function openMenu() {
+      KeyMenu.open({ root: key.root, scale: key.scale, noteNames: NAMES,
+        onChange(k) { key = { root: k.root, scale: k.scale }; board.setKey(k.root, k.scale); } });
+    }
+    document.getElementById('key').addEventListener('click', openMenu);
+    document.getElementById('tone').addEventListener('click', () => {
+      SynthShaper.open({ tone, label: 'chord board', bus: 'board', onApply(t) { tone = t; } });
+    });
+    refresh(board.getChord());
+  </script>
+</body>
+</html>

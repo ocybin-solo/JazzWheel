@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chord board drop-in example (All rows visible)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0f1117;
+      color: #f1f5f9;
+      margin: 0;
+      padding: 14px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    body.light-mode {
+      background: #eef2f8;
+      color: #0f172a;
+    }
+
+    #board {
+      display: block;
+      width: 100%;
+      max-width: 820px;
+      height: 368px;
+      background: #0b0e14;
+      border-radius: 12px;
+      border: 1px solid #243049;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    body.light-mode #board {
+      background: #ffffff;
+      border-color: #cbd5e1;
+    }
+
+    .action-btn {
+      background: #1d4ed8;
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      margin: 0 6px 8px 0;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .action-btn:hover {
+      background: #2563eb;
+    }
+
+    .action-btn:active {
+      transform: translateY(1px);
+    }
+
+    .secondary-btn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    body.light-mode .secondary-btn {
+      background: #f1f5f9;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+
+    .secondary-btn:hover {
+      background: #334155;
+    }
+
+    body.light-mode .secondary-btn:hover {
+      background: #e2e8f0;
+    }
+
+    table {
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 8px;
+      width: 100%;
+      max-width: 820px;
+    }
+
+    td, th {
+      padding: 5px 10px;
+      text-align: left;
+      border-bottom: 1px solid #243049;
+    }
+
+    body.light-mode td, body.light-mode th {
+      border-bottom-color: #cbd5e1;
+    }
+
+    th {
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    body.light-mode th {
+      color: #0369a1;
+    }
+
+    .k {
+      color: #a5b4fc;
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    .c {
+      color: #fcd34d;
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    body.light-mode .k {
+      color: #4338ca;
+    }
+
+    body.light-mode .c {
+      color: #b45309;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: #131824;
+      color: #f1f5f9;
+      border: 1px solid #2a3752;
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    body.light-mode .modal-card {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <h3 class="text-xl font-bold tracking-tight mb-1">Chord board drop-in example (All rows visible)</h3>
+  <p class="text-sm opacity-90 max-w-3xl mb-3">
+    All chord rows (Triads, 7ths, 9ths/Extensions, and Inversions/Modal) are displayed simultaneously with <strong>no modifier key required</strong>. Click or tap any cell to play and select; the key menu sets the key &amp; scale, the shaper sets the synth sound, and the table (from <code>columns.js</code>) shows notes of the current chord.
+  </p>
+
+  <div class="flex flex-wrap items-center gap-1">
+    <button id="key" class="action-btn">Key &amp; scale…</button>
+    <button id="tone" class="action-btn">Shape the sound…</button>
+    <button id="auditionBtn" class="secondary-btn mb-2 ml-1">▶ Audition current</button>
+  </div>
+
+  <div id="themePanel" class="my-2"></div>
+
+  <canvas id="board"></canvas>
+
+  <p id="now" class="mt-3 text-sm"></p>
+  <table id="cols"></table>
+  <pre id="log" class="mt-3 p-2 rounded-lg border border-slate-700/60 bg-slate-900/50 text-slate-400 text-xs max-w-[820px] max-h-[110px] overflow-auto"></pre>
+
+  <!-- Key & Scale Modal -->
+  <div id="keyModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
+    <div class="modal-card">
+      <div class="flex items-center justify-between mb-3">
+        <h4 id="keyModalTitle" class="text-base font-semibold">Key &amp; Scale</h4>
+        <button id="closeKeyModal" class="secondary-btn px-2.5 py-1 text-xs">✕</button>
+      </div>
+      <div class="mb-3">
+        <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5">Root Note</label>
+        <div id="rootButtons" class="grid grid-cols-6 gap-1.5"></div>
+      </div>
+      <div class="mb-4">
+        <label for="scaleSelect" class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5">Scale / Mode</label>
+        <select id="scaleSelect" class="w-full rounded-lg border border-slate-600 bg-slate-800 text-slate-100 px-3 py-2 text-sm"></select>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="applyKeyBtn" class="action-btn m-0">Apply Key</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sound Shaper Modal -->
+  <div id="toneModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="toneModalTitle">
+    <div class="modal-card">
+      <div class="flex items-center justify-between mb-3">
+        <h4 id="toneModalTitle" class="text-base font-semibold">Shape the Sound</h4>
+        <button id="closeToneModal" class="secondary-btn px-2.5 py-1 text-xs">✕</button>
+      </div>
+
+      <div class="mb-3">
+        <label class="block text-xs font-semibold uppercase tracking-wider opacity-75 mb-1.5">Presets</label>
+        <div id="presetButtons" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div class="space-y-3 text-sm mb-4">
+        <div>
+          <div class="flex justify-between mb-1">
+            <label for="ctrlAttack">Attack</label>
+            <span id="valAttack" class="font-mono text-xs opacity-80"></span>
+          </div>
+          <input id="ctrlAttack" type="range" min="0.005" max="0.8" step="0.005" class="w-full">
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1">
+            <label for="ctrlRelease">Release</label>
+            <span id="valRelease" class="font-mono text-xs opacity-80"></span>
+          </div>
+          <input id="ctrlRelease" type="range" min="0.08" max="2.5" step="0.02" class="w-full">
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1">
+            <label for="ctrlCutoff">Filter Cutoff (Hz)</label>
+            <span id="valCutoff" class="font-mono text-xs opacity-80"></span>
+          </div>
+          <input id="ctrlCutoff" type="range" min="250" max="6500" step="50" class="w-full">
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1">
+            <label for="ctrlDetune">Chorus / Detune (cents)</label>
+            <span id="valDetune" class="font-mono text-xs opacity-80"></span>
+          </div>
+          <input id="ctrlDetune" type="range" min="0" max="45" step="1" class="w-full">
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <button id="previewToneBtn" class="secondary-btn">▶ Test Chord</button>
+        <button id="applyToneBtn" class="action-btn m-0">Apply Sound</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. scales.js — Scale definitions, note naming, and pitch helpers
+    // =========================================================================
+    const Scales = (() => {
+      const noteNamesFlat = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+      const noteNamesSharp = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+      const list = [
+        { id: 'ionian', name: 'Major (Ionian)', intervals: [0, 2, 4, 5, 7, 9, 11] },
+        { id: 'dorian', name: 'Dorian', intervals: [0, 2, 3, 5, 7, 9, 10] },
+        { id: 'phrygian', name: 'Phrygian', intervals: [0, 1, 3, 5, 7, 8, 10] },
+        { id: 'lydian', name: 'Lydian', intervals: [0, 2, 4, 6, 7, 9, 11] },
+        { id: 'mixolydian', name: 'Mixolydian', intervals: [0, 2, 4, 5, 7, 9, 10] },
+        { id: 'aeolian', name: 'Natural Minor (Aeolian)', intervals: [0, 2, 3, 5, 7, 8, 10] },
+        { id: 'locrian', name: 'Locrian', intervals: [0, 1, 3, 5, 6, 8, 10] },
+        { id: 'harmonic_minor', name: 'Harmonic Minor', intervals: [0, 2, 3, 5, 7, 8, 11] },
+        { id: 'melodic_minor', name: 'Melodic Minor', intervals: [0, 2, 3, 5, 7, 9, 11] }
+      ];
+
+      const byId = Object.fromEntries(list.map(s => [s.id, s]));
+
+      function scalePitchClasses(root, scaleId) {
+        const sc = byId[scaleId] || byId.ionian;
+        return sc.intervals.map(semi => (root + semi + 120) % 12);
+      }
+
+      return { noteNamesFlat, noteNamesSharp, list, byId, scalePitchClasses };
+    })();
+
+    // =========================================================================
+    // 2. theme.js — Theme state, subscription, and panel mount
+    // =========================================================================
+    const Theme = (() => {
+      let state = { base: 'dark' };
+      const listeners = new Set();
+
+      function get() {
+        return { ...state };
+      }
+
+      function set(next) {
+        state = { ...state, ...next };
+        document.body.classList.toggle('light-mode', state.base === 'light');
+        listeners.forEach(fn => fn(get()));
+      }
+
+      function subscribe(fn) {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      }
+
+      function mountPanel(container) {
+        if (!container) return;
+        container.innerHTML = '';
+        const wrap = document.createElement('div');
+        wrap.className = 'inline-flex items-center gap-2 text-xs';
+
+        const label = document.createElement('span');
+        label.className = 'opacity-75 font-medium';
+        label.textContent = 'Theme:';
+
+        const btnDark = document.createElement('button');
+        btnDark.type = 'button';
+        btnDark.textContent = 'Dark';
+        btnDark.className = 'secondary-btn px-2.5 py-1 text-xs';
+
+        const btnLight = document.createElement('button');
+        btnLight.type = 'button';
+        btnLight.textContent = 'Light';
+        btnLight.className = 'secondary-btn px-2.5 py-1 text-xs';
+
+        function syncButtons() {
+          const isLight = state.base === 'light';
+          btnDark.style.outline = !isLight ? '2px solid #3b82f6' : 'none';
+          btnLight.style.outline = isLight ? '2px solid #2563eb' : 'none';
+        }
+
+        btnDark.addEventListener('click', () => set({ base: 'dark' }));
+        btnLight.addEventListener('click', () => set({ base: 'light' }));
+        subscribe(syncButtons);
+        syncButtons();
+
+        wrap.append(label, btnDark, btnLight);
+        container.appendChild(wrap);
+      }
+
+      return { get, set, subscribe, mountPanel };
+    })();
+
+    // =========================================================================
+    // 3. synth-engine.js & synth-controls.js & synth-shaper.js
+    //    Web Audio API synthesizer with presets, shaping controls, and safe fallback
+    // =========================================================================
+    const Synth = (() => {
+      const presets = {
+        harp: { name: 'Harp', wave: 'triangle', attack: 0.015, release: 0.95, cutoff: 2600, detune: 6, gain: 0.16 },
+        pad: { name: 'Warm Pad', wave: 'sawtooth', attack: 0.24, release: 1.45, cutoff: 1150, detune: 18, gain: 0.12 },
+        rhodes: { name: 'Rhodes', wave: 'sine', attack: 0.012, release: 0.8, cutoff: 2100, detune: 9, gain: 0.18 },
+        pluck: { name: 'Pluck', wave: 'square', attack: 0.006, release: 0.36, cutoff: 3400, detune: 4, gain: 0.11 }
+      };
+
+      let ctx = null;
+
+      function ensureContext() {
+        try {
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+          }
+          if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function midiToFreq(midi) {
+        return 440 * Math.pow(2, (midi - 69) / 12);
+      }
+
+      function playChord(midiNotes, toneConfig = presets.harp) {
+        const audioCtx = ensureContext();
+        const cfg = { ...presets.harp, ...toneConfig };
+        if (!audioCtx || !Array.isArray(midiNotes) || midiNotes.length === 0) return false;
+
+        try {
+          const now = audioCtx.currentTime;
+          const masterGain = audioCtx.createGain();
+          const filter = audioCtx.createBiquadFilter();
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(cfg.cutoff || 2200, now);
+          filter.Q.setValueAtTime(1.4, now);
+
+          masterGain.gain.setValueAtTime(0.0001, now);
+          masterGain.gain.linearRampToValueAtTime(cfg.gain || 0.15, now + Math.max(0.005, cfg.attack || 0.02));
+          masterGain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.05, (cfg.attack || 0.02) + (cfg.release || 0.8)));
+
+          filter.connect(masterGain);
+          masterGain.connect(audioCtx.destination);
+
+          midiNotes.forEach((midi, idx) => {
+            const oscA = audioCtx.createOscillator();
+            const oscB = audioCtx.createOscillator();
+            const noteGain = audioCtx.createGain();
+
+            oscA.type = cfg.wave || 'triangle';
+            oscB.type = cfg.wave === 'sine' ? 'triangle' : (cfg.wave || 'triangle');
+
+            const freq = midiToFreq(midi);
+            oscA.frequency.setValueAtTime(freq, now);
+            oscB.frequency.setValueAtTime(freq, now);
+
+            const spread = (cfg.detune || 0) * (idx % 2 === 0 ? 1 : -1);
+            oscA.detune.setValueAtTime(-spread * 0.5, now);
+            oscB.detune.setValueAtTime(spread * 0.5, now);
+
+            // Slight arpeggiated strum offset for organic chord feel
+            const startAt = now + idx * 0.022;
+            noteGain.gain.setValueAtTime(0.0001, now);
+            noteGain.gain.setValueAtTime(0.0001, startAt);
+            noteGain.gain.linearRampToValueAtTime(1 / Math.max(1, midiNotes.length), startAt + Math.max(0.005, cfg.attack || 0.02));
+            noteGain.gain.exponentialRampToValueAtTime(0.0001, startAt + Math.max(0.06, (cfg.attack || 0.02) + (cfg.release || 0.8)));
+
+            oscA.connect(noteGain);
+            oscB.connect(noteGain);
+            noteGain.connect(filter);
+
+            const stopAt = startAt + (cfg.attack || 0.02) + (cfg.release || 0.8) + 0.05;
+            oscA.start(startAt);
+            oscB.start(startAt);
+            oscA.stop(stopAt);
+            oscB.stop(stopAt);
+          });
+
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      return { presets, playChord, ensureContext };
+    })();
+
+    const SynthControls = (() => {
+      function bind(toneObj) {
+        const attackEl = document.getElementById('ctrlAttack');
+        const releaseEl = document.getElementById('ctrlRelease');
+        const cutoffEl = document.getElementById('ctrlCutoff');
+        const detuneEl = document.getElementById('ctrlDetune');
+
+        const valAttack = document.getElementById('valAttack');
+        const valRelease = document.getElementById('valRelease');
+        const valCutoff = document.getElementById('valCutoff');
+        const valDetune = document.getElementById('valDetune');
+
+        attackEl.value = toneObj.attack ?? 0.02;
+        releaseEl.value = toneObj.release ?? 0.9;
+        cutoffEl.value = toneObj.cutoff ?? 2400;
+        detuneEl.value = toneObj.detune ?? 6;
+
+        function refreshLabels() {
+          valAttack.textContent = `${Number(attackEl.value).toFixed(3)}s`;
+          valRelease.textContent = `${Number(releaseEl.value).toFixed(2)}s`;
+          valCutoff.textContent = `${Number(cutoffEl.value)} Hz`;
+          valDetune.textContent = `${Number(detuneEl.value)} ct`;
+        }
+
+        [attackEl, releaseEl, cutoffEl, detuneEl].forEach(el => {
+          el.oninput = refreshLabels;
+        });
+
+        refreshLabels();
+
+        return () => ({
+          ...toneObj,
+          attack: Number(attackEl.value),
+          release: Number(releaseEl.value),
+          cutoff: Number(cutoffEl.value),
+          detune: Number(detuneEl.value)
+        });
+      }
+
+      return { bind };
+    })();
+
+    const SynthShaper = (() => {
+      let currentDraft = { ...Synth.presets.harp };
+      let onApplyCb = null;
+      let getPreviewNotesCb = null;
+      let initialized = false;
+
+      function init() {
+        if (initialized) return;
+        initialized = true;
+
+        const modal = document.getElementById('toneModal');
+        const closeBtn = document.getElementById('closeToneModal');
+        const applyBtn = document.getElementById('applyToneBtn');
+        const previewBtn = document.getElementById('previewToneBtn');
+        const presetWrap = document.getElementById('presetButtons');
+
+        let readControls = SynthControls.bind(currentDraft);
+
+        Object.entries(Synth.presets).forEach(([key, preset]) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'secondary-btn text-xs';
+          b.textContent = preset.name;
+          b.addEventListener('click', () => {
+            currentDraft = { ...preset };
+            readControls = SynthControls.bind(currentDraft);
+            Synth.playChord(getPreviewNotesCb ? getPreviewNotesCb() : [60, 64, 67], currentDraft);
+          });
+          presetWrap.appendChild(b);
+        });
+
+        function close() {
+          modal.classList.remove('open');
+        }
+
+        closeBtn.addEventListener('click', close);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) close();
+        });
+
+        previewBtn.addEventListener('click', () => {
+          const draft = readControls();
+          Synth.playChord(getPreviewNotesCb ? getPreviewNotesCb() : [60, 64, 67], draft);
+        });
+
+        applyBtn.addEventListener('click', () => {
+          const draft = readControls();
+          if (typeof onApplyCb === 'function') onApplyCb(draft);
+          close();
+        });
+      }
+
+      function open({ tone, onApply, getPreviewNotes }) {
+        init();
+        currentDraft = { ...Synth.presets.harp, ...tone };
+        onApplyCb = onApply;
+        getPreviewNotesCb = getPreviewNotes;
+        SynthControls.bind(currentDraft);
+        document.getElementById('toneModal').classList.add('open');
+      }
+
+      return { open };
+    })();
+
+    // =========================================================================
+    // 4. key-menu.js — Key & scale selector modal
+    // =========================================================================
+    const KeyMenu = (() => {
+      let draftRoot = 0;
+      let draftScale = 'ionian';
+      let onChangeCb = null;
+      let initialized = false;
+
+      function init() {
+        if (initialized) return;
+        initialized = true;
+
+        const modal = document.getElementById('keyModal');
+        const closeBtn = document.getElementById('closeKeyModal');
+        const applyBtn = document.getElementById('applyKeyBtn');
+        const rootButtonsWrap = document.getElementById('rootButtons');
+        const scaleSelect = document.getElementById('scaleSelect');
+
+        Scales.list.forEach(sc => {
+          const opt = document.createElement('option');
+          opt.value = sc.id;
+          opt.textContent = sc.name;
+          scaleSelect.appendChild(opt);
+        });
+
+        function renderRoots(noteNames) {
+          rootButtonsWrap.innerHTML = '';
+          noteNames.forEach((name, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = name;
+            btn.className = 'secondary-btn py-1.5 text-xs font-semibold';
+            if (idx === draftRoot) {
+              btn.style.background = '#1d4ed8';
+              btn.style.color = '#ffffff';
+              btn.style.borderColor = '#3b82f6';
+            }
+            btn.addEventListener('click', () => {
+              draftRoot = idx;
+              renderRoots(noteNames);
+            });
+            rootButtonsWrap.appendChild(btn);
+          });
+        }
+
+        scaleSelect.addEventListener('change', () => {
+          draftScale = scaleSelect.value;
+        });
+
+        function close() {
+          modal.classList.remove('open');
+        }
+
+        closeBtn.addEventListener('click', close);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) close();
+        });
+
+        applyBtn.addEventListener('click', () => {
+          if (typeof onChangeCb === 'function') {
+            onChangeCb({ root: draftRoot, scale: draftScale });
+          }
+          close();
+        });
+
+        KeyMenu._renderRoots = renderRoots;
+        KeyMenu._scaleSelect = scaleSelect;
+      }
+
+      function open({ root, scale, noteNames, onChange }) {
+        init();
+        draftRoot = root ?? 0;
+        draftScale = scale ?? 'ionian';
+        onChangeCb = onChange;
+        KeyMenu._scaleSelect.value = draftScale;
+        KeyMenu._renderRoots(noteNames || Scales.noteNamesFlat);
+        document.getElementById('keyModal').classList.add('open');
+      }
+
+      return { open };
+    })();
+
+    // =========================================================================
+    // 5. columns.js — Chord & scale analysis columns follower
+    // =========================================================================
+    const Columns = (() => {
+      const byId = {
+        core1357: { id: 'core1357', label: 'Core 1-3-5-7', frame: 'chord' },
+        triad: { id: 'triad', label: 'Triad (1-3-5)', frame: 'chord' },
+        scale: { id: 'scale', label: 'Key Scale', frame: 'key' },
+        chScale: { id: 'chScale', label: 'Chord Voicing', frame: 'chord' }
+      };
+
+      function frame(col, ctx) {
+        if (ctx && ctx.degreeMode === 'key') return 'key';
+        return col.frame || 'chord';
+      }
+
+      function label(col, ctx) {
+        return col.label;
+      }
+
+      function degreeLabel(midi, col, ctx) {
+        const pc = ((midi % 12) + 12) % 12;
+        const rootPc = ctx.root % 12;
+        const chordRootPc = ctx.chord ? (ctx.chord.root % 12) : rootPc;
+
+        const targetPc = frame(col, ctx) === 'key' ? rootPc : chordRootPc;
+        const semi = (pc - targetPc + 12) % 12;
+
+        const map = {
+          0: '1',
+          1: 'b2',
+          2: '2',
+          3: 'b3',
+          4: '3',
+          5: '4',
+          6: 'b5',
+          7: '5',
+          8: '#5',
+          9: '6',
+          10: 'b7',
+          11: '7'
+        };
+        return map[semi] || String(semi);
+      }
+
+      function notes(colId, ctx) {
+        const base = (ctx.baseOctave || 3) * 12;
+        const chord = ctx.chord || { root: ctx.root, intervals: [0, 4, 7], midi: [48, 52, 55] };
+        const chordRoot = chord.root % 12;
+
+        if (colId === 'triad') {
+          const tri = [0, 4, 7];
+          // Adapt third/fifth quality if chord has minor/dim/aug intervals
+          const ivs = chord.intervals || tri;
+          const third = ivs.includes(3) ? 3 : (ivs.includes(4) ? 4 : 4);
+          const fifth = ivs.includes(6) ? 6 : (ivs.includes(8) ? 8 : 7);
+          const pcs = [chordRoot, (chordRoot + third) % 12, (chordRoot + fifth) % 12];
+          return { notes: pcs.map(p => base + p) };
+        }
+
+        if (colId === 'core1357') {
+          const ivs = chord.intervals || [0, 4, 7];
+          const third = ivs.includes(3) ? 3 : 4;
+          const fifth = ivs.includes(6) ? 6 : (ivs.includes(8) ? 8 : 7);
+          const seventh = ivs.includes(10) ? 10 : (ivs.includes(11) ? 11 : 10);
+          const pcs = [chordRoot, (chordRoot + third) % 12, (chordRoot + fifth) % 12, (chordRoot + seventh) % 12];
+          return { notes: pcs.map(p => base + p) };
+        }
+
+        if (colId === 'scale') {
+          const pcs = Scales.scalePitchClasses(ctx.root, ctx.scaleId);
+          return { notes: pcs.map(p => base + p) };
+        }
+
+        if (colId === 'chScale') {
+          const midiList = Array.isArray(chord.midi) && chord.midi.length > 0
+            ? chord.midi
+            : (chord.intervals || [0, 4, 7]).map(semi => base + chordRoot + semi);
+          return { notes: midiList };
+        }
+
+        return { notes: [] };
+      }
+
+      return { byId, frame, label, degreeLabel, notes };
+    })();
+
+    // =========================================================================
+    // 6. chord-board.js — Interactive chord board rendering ALL rows simultaneously
+    //    (Zero modifier keys required; every row is visible and directly clickable)
+    // =========================================================================
+    const ChordBoard = (() => {
+      const ROW_DEFS = [
+        {
+          id: 'triads',
+          label: 'Triads',
+          shortTag: 'TRI',
+          buildIntervals: (degIntervals, degIdx) => {
+            const thirdSemi = (degIntervals[(degIdx + 2) % 7] - degIntervals[degIdx] + 12) % 12;
+            const fifthSemi = (degIntervals[(degIdx + 4) % 7] - degIntervals[degIdx] + 12) % 12;
+            let suffix = '';
+            if (thirdSemi === 3 && fifthSemi === 7) suffix = 'm';
+            else if (thirdSemi === 3 && fifthSemi === 6) suffix = 'dim';
+            else if (thirdSemi === 4 && fifthSemi === 8) suffix = 'aug';
+            return { intervals: [0, thirdSemi, fifthSemi], suffix };
+          }
+        },
+        {
+          id: 'sevenths',
+          label: '7th Chords',
+          shortTag: '7TH',
+          buildIntervals: (degIntervals, degIdx) => {
+            const thirdSemi = (degIntervals[(degIdx + 2) % 7] - degIntervals[degIdx] + 12) % 12;
+            const fifthSemi = (degIntervals[(degIdx + 4) % 7] - degIntervals[degIdx] + 12) % 12;
+            const seventhSemi = (degIntervals[(degIdx + 6) % 7] - degIntervals[degIdx] + 12) % 12;
+            let suffix = '7';
+            if (thirdSemi === 4 && fifthSemi === 7 && seventhSemi === 11) suffix = 'maj7';
+            else if (thirdSemi === 4 && fifthSemi === 7 && seventhSemi === 10) suffix = '7';
+            else if (thirdSemi === 3 && fifthSemi === 7 && seventhSemi === 10) suffix = 'm7';
+            else if (thirdSemi === 3 && fifthSemi === 7 && seventhSemi === 11) suffix = 'm(maj7)';
+            else if (thirdSemi === 3 && fifthSemi === 6 && seventhSemi === 10) suffix = 'm7b5';
+            else if (thirdSemi === 3 && fifthSemi === 6 && seventhSemi === 9) suffix = 'dim7';
+            return { intervals: [0, thirdSemi, fifthSemi, seventhSemi], suffix };
+          }
+        },
+        {
+          id: 'extensions',
+          label: '9th / Color',
+          shortTag: 'EXT',
+          buildIntervals: (degIntervals, degIdx) => {
+            const thirdSemi = (degIntervals[(degIdx + 2) % 7] - degIntervals[degIdx] + 12) % 12;
+            const fifthSemi = (degIntervals[(degIdx + 4) % 7] - degIntervals[degIdx] + 12) % 12;
+            const seventhSemi = (degIntervals[(degIdx + 6) % 7] - degIntervals[degIdx] + 12) % 12;
+            const ninthSemi = 14; // major 9th above root
+            const suffix = thirdSemi === 3 ? 'm9' : (seventhSemi === 11 ? 'maj9' : '9');
+            return { intervals: [0, thirdSemi, fifthSemi, seventhSemi, ninthSemi], suffix };
+          }
+        },
+        {
+          id: 'inversions',
+          label: '1st Inv / Bass',
+          shortTag: 'INV',
+          buildIntervals: (degIntervals, degIdx) => {
+            const thirdSemi = (degIntervals[(degIdx + 2) % 7] - degIntervals[degIdx] + 12) % 12;
+            const fifthSemi = (degIntervals[(degIdx + 4) % 7] - degIntervals[degIdx] + 12) % 12;
+            // First inversion puts 3rd in the bass (octave shifted) and root/fifth above
+            const invIntervals = [thirdSemi - 12, 0, fifthSemi];
+            const bassPc = (degIntervals[degIdx] + thirdSemi) % 12;
+            let baseSuffix = '';
+            if (thirdSemi === 3 && fifthSemi === 7) baseSuffix = 'm';
+            else if (thirdSemi === 3 && fifthSemi === 6) baseSuffix = 'dim';
+            else if (thirdSemi === 4 && fifthSemi === 8) baseSuffix = 'aug';
+            return { intervals: invIntervals, suffix: baseSuffix, bassPc };
+          }
+        }
+      ];
+
+      function mount(canvas, opts = {}) {
+        const state = {
+          noteNames: opts.noteNames || Scales.noteNamesFlat,
+          root: opts.root ?? 0,
+          scale: opts.scale || 'ionian',
+          chordTone: opts.chordTone || (() => Synth.presets.harp),
+          onChord: opts.onChord || (() => {}),
+          onEvent: opts.onEvent || (() => {}),
+          selected: { rowIdx: 0, colIdx: 0 },
+          hovered: null,
+          cells: []
+        };
+
+        function buildChordsForState() {
+          const sc = Scales.byId[state.scale] || Scales.byId.ionian;
+          const degSemis = sc.intervals;
+          const rows = [];
+
+          ROW_DEFS.forEach((rowDef, rIdx) => {
+            const rowCells = [];
+            for (let dIdx = 0; dIdx < 7; dIdx++) {
+              const rootPc = (state.root + degSemis[dIdx]) % 12;
+              const built = rowDef.buildIntervals(degSemis, dIdx);
+              const rootName = state.noteNames[rootPc];
+              const bassName = built.bassPc !== undefined ? state.noteNames[built.bassPc] : null;
+              const chordSymbol = rootName + built.suffix + (bassName ? '/' + bassName : '');
+              const baseMidi = 48 + rootPc;
+              const midiNotes = built.intervals.map(semi => baseMidi + semi);
+              const romanNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+              let roman = romanNumerals[dIdx];
+              if (built.intervals.includes(3) && !built.intervals.includes(4)) roman = roman.toLowerCase();
+              if (built.intervals.includes(6)) roman = roman.toLowerCase() + '°';
+
+              rowCells.push({
+                rowIdx: rIdx,
+                colIdx: dIdx,
+                rowId: rowDef.id,
+                rowLabel: rowDef.label,
+                degree: dIdx + 1,
+                roman,
+                root: rootPc,
+                triadName: chordSymbol,
+                intervals: built.intervals,
+                midi: midiNotes,
+                inKey: true
+              });
+            }
+            rows.push({
+              ...rowDef,
+              cells: rowCells
+            });
+          });
+
+          return rows;
+        }
+
+        let rowsData = buildChordsForState();
+
+        function getCurrentChord() {
+          const r = rowsData[state.selected.rowIdx] || rowsData[0];
+          return r.cells[state.selected.colIdx] || r.cells[0];
+        }
+
+        function layoutAndDraw() {
+          const dpr = window.devicePixelRatio || 1;
+          const rect = canvas.getBoundingClientRect();
+          const width = Math.max(320, rect.width || 680);
+          const height = Math.max(320, rect.height || 368);
+
+          if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+            canvas.width = Math.round(width * dpr);
+            canvas.height = Math.round(height * dpr);
+          }
+
+          const ctx = canvas.getContext('2d');
+          ctx.save();
+          ctx.scale(dpr, dpr);
+
+          const isLight = document.body.classList.contains('light-mode');
+          const bgColor = isLight ? '#ffffff' : '#0b0e14';
+          const labelColWidth = width < 520 ? 84 : 116;
+          const padX = 10;
+          const padY = 10;
+          const rowGap = 8;
+          const colGap = 6;
+          const usableW = width - padX * 2 - labelColWidth - 8;
+          const colW = Math.max(36, (usableW - colGap * 6) / 7);
+          const usableH = height - padY * 2;
+          const rowH = Math.max(48, (usableH - rowGap * (rowsData.length - 1)) / rowsData.length);
+
+          ctx.fillStyle = bgColor;
+          ctx.fillRect(0, 0, width, height);
+
+          state.cells = [];
+
+          rowsData.forEach((row, rIdx) => {
+            const y = padY + rIdx * (rowH + rowGap);
+
+            // Row header label on left (clearly identifying every row simultaneously)
+            ctx.fillStyle = isLight ? '#e2e8f0' : '#151c2c';
+            ctx.beginPath();
+            ctx.roundRect(padX, y, labelColWidth, rowH, 8);
+            ctx.fill();
+
+            ctx.fillStyle = isLight ? '#1e293b' : '#cbd5e1';
+            ctx.font = '600 11px Inter, system-ui, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(row.label, padX + 10, y + rowH / 2 - 7);
+
+            ctx.fillStyle = isLight ? '#475569' : '#64748b';
+            ctx.font = '500 10px Inter, system-ui, sans-serif';
+            ctx.fillText(row.shortTag + ' · NO MOD', padX + 10, y + rowH / 2 + 8);
+
+            // 7 diatonic chord cells across the row
+            row.cells.forEach((cell, cIdx) => {
+              const x = padX + labelColWidth + 8 + cIdx * (colW + colGap);
+              const isSelected = state.selected.rowIdx === rIdx && state.selected.colIdx === cIdx;
+              const isHovered = state.hovered && state.hovered.rowIdx === rIdx && state.hovered.colIdx === cIdx;
+
+              state.cells.push({ x, y, w: colW, h: rowH, cell });
+
+              let fill = isLight ? '#f8fafc' : '#121826';
+              let stroke = isLight ? '#cbd5e1' : '#243049';
+              let titleColor = isLight ? '#0f172a' : '#f8fafc';
+              let subColor = isLight ? '#475569' : '#94a3b8';
+
+              if (isHovered) {
+                fill = isLight ? '#dbeafe' : '#1c2b4a';
+                stroke = '#3b82f6';
+              }
+
+              if (isSelected) {
+                fill = isLight ? '#1d4ed8' : '#2563eb';
+                stroke = isLight ? '#1e40af' : '#93c5fd';
+                titleColor = '#ffffff';
+                subColor = '#dbeafe';
+              }
+
+              ctx.fillStyle = fill;
+              ctx.strokeStyle = stroke;
+              ctx.lineWidth = isSelected ? 2 : 1;
+              ctx.beginPath();
+              ctx.roundRect(x, y, colW, rowH, 8);
+              ctx.fill();
+              ctx.stroke();
+
+              // Degree / Roman numeral badge at top of cell
+              ctx.fillStyle = subColor;
+              ctx.font = '600 10px Inter, system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'top';
+              ctx.fillText(`${cell.degree} · ${cell.roman}`, x + colW / 2, y + 6);
+
+              // Main chord symbol centered
+              ctx.fillStyle = titleColor;
+              ctx.font = colW < 52 ? '700 11px Inter, system-ui, sans-serif' : '700 13px Inter, system-ui, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(cell.triadName, x + colW / 2, y + rowH / 2 + 4);
+            });
+          });
+
+          ctx.restore();
+        }
+
+        function findCellAtClientPos(clientX, clientY) {
+          const rect = canvas.getBoundingClientRect();
+          const px = clientX - rect.left;
+          const py = clientY - rect.top;
+          return state.cells.find(item => px >= item.x && px <= item.x + item.w && py >= item.y && py <= item.y + item.h) || null;
+        }
+
+        function selectCell(cell, shouldPlay = true) {
+          if (!cell) return;
+          state.selected = { rowIdx: cell.rowIdx, colIdx: cell.colIdx };
+          layoutAndDraw();
+
+          if (shouldPlay) {
+            const toneCfg = typeof state.chordTone === 'function' ? state.chordTone() : state.chordTone;
+            Synth.playChord(cell.midi, toneCfg);
+          }
+
+          state.onEvent({
+            type: 'chord_select',
+            row: cell.rowId,
+            degree: cell.degree,
+            chord: cell.triadName,
+            midi: cell.midi,
+            modifierUsed: false
+          });
+
+          state.onChord({ chord: cell });
+        }
+
+        canvas.addEventListener('pointermove', (e) => {
+          const hit = findCellAtClientPos(e.clientX, e.clientY);
+          const nextHover = hit ? { rowIdx: hit.cell.rowIdx, colIdx: hit.cell.colIdx } : null;
+          const changed = JSON.stringify(nextHover) !== JSON.stringify(state.hovered);
+          if (changed) {
+            state.hovered = nextHover;
+            layoutAndDraw();
+          }
+        });
+
+        canvas.addEventListener('pointerleave', () => {
+          if (state.hovered) {
+            state.hovered = null;
+            layoutAndDraw();
+          }
+        });
+
+        canvas.addEventListener('click', (e) => {
+          const hit = findCellAtClientPos(e.clientX, e.clientY);
+          if (hit) {
+            selectCell(hit.cell, true);
+          }
+        });
+
+        const resizeObserver = new ResizeObserver(() => layoutAndDraw());
+        resizeObserver.observe(canvas);
+        Theme.subscribe(() => layoutAndDraw());
+
+        layoutAndDraw();
+
+        return {
+          setKey(root, scale) {
+            state.root = root;
+            state.scale = scale;
+            rowsData = buildChordsForState();
+            layoutAndDraw();
+            const current = getCurrentChord();
+            state.onChord({ chord: current });
+            state.onEvent({ type: 'key_change', root: state.root, scale: state.scale, chord: current.triadName });
+          },
+          getChord() {
+            return getCurrentChord();
+          },
+          playCurrent() {
+            const current = getCurrentChord();
+            const toneCfg = typeof state.chordTone === 'function' ? state.chordTone() : state.chordTone;
+            Synth.playChord(current.midi, toneCfg);
+            state.onEvent({ type: 'audition', chord: current.triadName, midi: current.midi });
+          }
+        };
+      }
+
+      return { mount };
+    })();
+
+    // =========================================================================
+    // 7. Main drop-in example wiring (matching example-board.html behavior)
+    // =========================================================================
+    (() => {
+      const NAMES = Scales.noteNamesFlat;
+      let key = { root: 0, scale: 'ionian' };
+      let tone = { ...Synth.presets.harp };
+
+      Theme.mountPanel(document.getElementById('themePanel'));
+      Theme.subscribe(() => {
+        // Keep board and page synchronized on theme changes
+        refresh(board.getChord());
+      });
+
+      const SHOW = ['core1357', 'triad', 'scale', 'chScale'];
+
+      function refresh(chord) {
+        const ctx = {
+          root: key.root,
+          scaleId: key.scale,
+          chord,
+          baseOctave: 3,
+          octaves: 1,
+          colorMode: 'diatonic',
+          degreeMode: 'frame',
+          noteNames: NAMES
+        };
+
+        document.getElementById('now').innerHTML =
+          'Key <b>' + NAMES[key.root] + ' ' + Scales.byId[key.scale].name + '</b>' +
+          ' &middot; Row <b>' + (chord.rowLabel || 'Triads') + '</b>' +
+          ' &middot; current chord <b>' + chord.triadName + '</b>' +
+          (chord.inKey ? ' (in key, no modifier needed)' : ' (outside the key)');
+
+        document.getElementById('cols').innerHTML =
+          '<tr><th>Column</th><th>Notes (number)</th></tr>' +
+          SHOW.map(id => {
+            const col = Columns.byId[id];
+            const notes = Columns.notes(id, ctx).notes.map(m =>
+              NAMES[m % 12] +
+              ' <span class="' + (Columns.frame(col, ctx) === 'key' ? 'k' : 'c') + '">' +
+              Columns.degreeLabel(m, col, ctx) +
+              '</span>'
+            );
+            return '<tr><td>' + Columns.label(col, ctx) + '</td><td>' + notes.join(' &nbsp; ') + '</td></tr>';
+          }).join('');
+      }
+
+      const board = ChordBoard.mount(document.getElementById('board'), {
+        noteNames: NAMES,
+        root: key.root,
+        scale: key.scale,
+        bank: 'all-rows',
+        bus: 'board',
+        chordTone: () => tone,
+        onChord: (sel) => refresh(sel.chord),
+        onEvent: (ev) => {
+          const l = document.getElementById('log');
+          l.textContent = JSON.stringify(ev) + '\n' + l.textContent.slice(0, 700);
+        }
+      });
+
+      function openMenu() {
+        KeyMenu.open({
+          root: key.root,
+          scale: key.scale,
+          noteNames: NAMES,
+          onChange(k) {
+            key = { root: k.root, scale: k.scale };
+            board.setKey(k.root, k.scale);
+          }
+        });
+      }
+
+      document.getElementById('key').addEventListener('click', openMenu);
+      document.getElementById('tone').addEventListener('click', () => {
+        SynthShaper.open({
+          tone,
+          getPreviewNotes: () => board.getChord().midi,
+          onApply(t) {
+            tone = t;
+            document.getElementById('log').textContent =
+              JSON.stringify({ type: 'tone_apply', preset: t.name || 'custom', wave: t.wave }) +
+              '\n' +
+              document.getElementById('log').textContent.slice(0, 700);
+          }
+        });
+      });
+      document.getElementById('auditionBtn').addEventListener('click', () => board.playCurrent());
+
+      refresh(board.getChord());
+    })();
+  </script>
+</body>
+</html>

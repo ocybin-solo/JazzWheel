@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Synth drop-in example</title>
+  <style>
+    body { background:#0f1117; color:#f1f5f9; font-family:system-ui,sans-serif; margin:0; padding:16px; }
+    button.demo { background:#1d4ed8; color:#fff; border:0; border-radius:8px; padding:10px 16px; font-size:14px; cursor:pointer; margin:0 8px 12px 0; }
+    #editor { max-width:760px; margin-top:12px; }
+    code { color:#38bdf8; }
+  </style>
+</head>
+<body>
+  <h3>Synth drop-in example</h3>
+  <p>This page contains no audio code of its own: just the two script tags below and a few calls.</p>
+
+  <button class="demo" id="play">Play a C major chord with the current tone</button>
+  <button class="demo" id="popup">Open the shaper as a pop-up</button>
+  <p id="status">Current tone: Warm Harp</p>
+  <div id="editor"></div>
+
+  <!-- 1. the whole "drag and drop" part -->
+  <script>
+    // On-screen error report: a phone has no console, so a failed load or a script error shows up as a red banner.
+    (function () {
+      var shown = 0;
+      function show(msg) {
+        if (shown++ > 3) return;
+        function put() {
+          var d = document.createElement('div');
+          d.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#7f1d1d;color:#fff;font:12px/1.4 monospace;padding:8px 10px;white-space:pre-wrap;user-select:text;-webkit-user-select:text;touch-action:auto;';
+          d.textContent = msg;
+          d.addEventListener('click', function () { d.parentNode && d.parentNode.removeChild(d); });
+          document.body.appendChild(d);
+        }
+        if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
+      }
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t !== window && t.tagName) {
+          if (t.tagName === 'SCRIPT') show('Could not load ' + (t.getAttribute('src') || 'a script') + '\nKeep it in the same folder as this page, or open the -standalone version. (tap to hide)');
+          return;
+        }
+        show('Script error: ' + e.message + (e.filename ? '\n' + e.filename.split('/').pop() + ':' + e.lineno : '') + '\n(tap to hide)');
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) { show('Error: ' + ((e.reason && e.reason.message) || e.reason)); });
+    })();
+  </script>
+  <script src="synth-engine.js"></script>
+  <script src="synth-controls.js"></script>
+  <script src="synth-shaper.js"></script>
+
+  <script>
+    let myTone = { ...Synth.presets.harp };
+
+    // sound: Synth.noteOn(midiNote, tone)
+    document.getElementById('play').addEventListener('click', () => {
+      Synth.ensure();
+      [60, 64, 67].forEach(n => Synth.noteOn(n, myTone, { velocity: 0.6 }));
+    });
+
+    // editor as a pop-up
+    document.getElementById('popup').addEventListener('click', () => {
+      SynthShaper.open({
+        tone: myTone, label: 'my tone',
+        onApply(tone) { myTone = tone; document.getElementById('status').textContent = 'Current tone: ' + (tone.name || 'Custom'); }
+      });
+    });
+
+    // editor docked inline: every slider move updates myTone live
+    SynthShaper.mount(document.getElementById('editor'), {
+      tone: myTone,
+      onChange(tone) { myTone = tone; document.getElementById('status').textContent = 'Current tone: ' + (tone.name || 'Custom'); }
+    });
+  </script>
+</body>
+</html>
