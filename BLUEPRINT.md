@@ -159,11 +159,11 @@ maj     F     C     G     D     A     E     B
 
 - **Which cells light up:** cells that are chords of the current key are lit, the home chord stands out, and shading follows `Theme` (distance, spectrum, flat), as on the wheel. Out-of-key cells stay playable but dim.
 - **Columns (open decision):** a 7-wide window gives large touch targets and suits the seven modes and Blues. Harmonic and melodic minor use notes that are *not* seven neighbouring fifths (as far as I can tell from `scales.js`), so they need all 12 columns. Proposed: an option `span: 'auto' | 7 | 12`, with `'auto'` as the default.
-- **Rows (open decision):** either the five you listed (maj, min, 7th, dim, aug), or **two banks of five** switched by a shift button: triads (maj, min, dim, aug, sus4) and sevenths (maj7, m7, 7, m7b5, dim7). The design assumes two banks unless you decide otherwise. Extensions (9th, 13th) need no rows, because `columns.js` already shows them over the current chord.
+- **Rows (decided):** no banks. All ten qualities are on screen at once: maj, min, 7, maj7, m7, m7b5, dim, dim7, aug, sus4 (bottom to top; the order is the `rows` option). Chords that belong to the key, and the held chord, fill their cell; the others are drawn a little smaller. Extensions (9th, 13th) need no rows, because `columns.js` already shows them over the current chord. Open: the best order of the rows.
 - **Key:** takes `{ root, scale }` like every key-aware instrument; `setKey(root, scale)` slides the window. Tapping the home label fires `onKeyRequest`, so the host opens `KeyMenu` (the same pattern as the wheel's `onHubTap`). Later option: dragging the strip changes the key by fifths and reports `onKeyChange`.
 - **Sound:** plays each chord with `Synth.hold` on its own bus (a `bus` option) with a `chordTone` option that can be a value or a function, exactly like the wheel. The host opens `SynthShaper` for that tone, so you can shape the sound. Because it goes through the engine, its chords are captured on tapes automatically (section 9). Voicing (root position or close voicing, which octave) is an option still to choose.
 - **Sharing the chord:** it is a *chord source* (section 4). `onChord(sel)` gives `sel.chord` in the same shape the wheel uses, plus `quality` and `inKey`, so `columns.js` and any follower instrument work with it unchanged.
-- **Interface** (same pattern as the wheel: it mounts onto a `<canvas>`): `ChordBoard.mount(canvas, opts)` returning `{ setKey, getChord, pressChord, release, releaseAll, setBank, resize, destroy }`. Options: `root`, `scale`, `noteNames`, `chordTone`, `bus`, `bank`, `span`, `theme`, `onChord`, `onKeyRequest`, `onEvent`.
+- **Interface** (same pattern as the wheel: it mounts onto a `<canvas>`): `ChordBoard.mount(canvas, opts)` returning `{ setKey, getChord, pressChord, release, releaseAll, resize, destroy }`. Options: `root`, `scale`, `noteNames`, `chordTone`, `bus`, `rows`, `span`, `theme`, `onChord`, `onKeyRequest`, `onEvent`.
 - **Needs:** `Scales` (with the new `Scales.chordOf`, see to-do M), `Synth`, `Theme` (optional). **Used by:** nothing yet.
 
 ### columns.js: `window.Columns`
@@ -424,7 +424,7 @@ Tick items off as you go (`- [x]`). Gap numbers refer to section 7.
 - [ ] Keep this document current (section 12) and delete gaps from section 7 as they are closed.
 
 ### M. Chord board (new instrument; design in section 5)
-- [ ] **Decide the rows** (open): the five you listed, or two banks (triads, sevenths). The design assumes two banks.
+- [x] **Rows decided:** all ten qualities shown at once, chords of the key drawn larger. Open: the best order (the `rows` option).
 - [ ] **Decide the columns** (open): 7-wide window, 12, or `'auto'` (proposed).
 - [x] **`scales.js`:** (done: `Scales.QUALITIES` and `Scales.chordOf`) add a quality table (maj, min, dim, aug, sus4, 7, maj7, m7, m7b5, dim7, and 6 / m6 if wanted) and `Scales.chordOf(root, qualityId, names?)` returning the same shape as a `diatonicChords` entry, plus `quality` and `inKey`. `degree` is the chord's position in the key, or `null` if it is out of key. Every quality carries both a triad and a four-note form.
 - [x] **`columns.js`:** (done: a `null` degree falls back to the fixed offsets; triad-only chords are not needed because every quality carries four notes) handle a `null` degree (fall back to the fixed 9th / 11th / 13th offsets) and triad-only qualities; test every column id with out-of-key chords (gap 21).

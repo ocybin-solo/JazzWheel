@@ -8,7 +8,7 @@
  *   const board = ChordBoard.mount(canvasEl, {
  *     root: 0, scale: 'ionian',                 // the key
  *     noteNames: ['C','Db',...],                // default: flats
- *     bank: 'triads',                           // 'triads' (maj min dim aug sus4) or 'sevenths' (maj7 m7 7 m7b5 dim7)
+ *     rows: ['maj','min','7','maj7','m7','m7b5','dim','dim7','aug','sus4'],   // all shown at once, bottom to top (Scales.QUALITIES ids)
  *     span: 'auto',                             // 'auto' | 7 | 12 columns ('auto' = 7 when the key's chords fit, else 12)
  *     chordSound: true,                         // false = the board only selects (silent)
  *     bus: 'board',                             // effects bus name for its sound
@@ -19,7 +19,7 @@
  *     onKeyRequest() { }                        // the key button was tapped (open a KeyMenu, say)
  *   });
  *
- *   board.setKey(root, scaleId)   board.setBank('triads' | 'sevenths')   board.configure({ span, noteNames, chordSound, bank })
+ *   board.setKey(root, scaleId)   board.configure({ span, noteNames, chordSound, rows })
  *   board.getChord()              the current chord object (the last one touched; it stays after release)
  *   board.pressChord(id, pc, qualityId) / board.release(id)    hold a chord from code
  *   board.releaseAll()   board.resize()   board.redraw()   board.setTheme({...})   board.destroy()
@@ -28,8 +28,8 @@
   'use strict';
 
   const FALLBACK_THEME = { base: 'dark', hueMode: 'key', hue: 210, shading: 'distance', chordAccent: 'amber', holdNumbers: false };
-  // rows listed bottom to top (the most used sit nearest the thumb)
-  const ROWS = { triads: ['maj', 'min', 'dim', 'aug', 'sus4'], sevenths: ['maj7', 'm7', '7', 'm7b5', 'dim7'] };
+  // every chord quality is on screen at once, listed bottom to top (the most used sit nearest the thumb)
+  const DEFAULT_ROWS = ['maj', 'min', '7', 'maj7', 'm7', 'm7b5', 'dim', 'dim7', 'aug', 'sus4'];
   const mod12 = (n) => ((n % 12) + 12) % 12;
   const fp = (pc) => (pc * 7) % 12;          // position of a note on the circle of fifths (C = 0, G = 1, ... F = 11)
   const pcAt = (f) => (f * 7) % 12;          // and back (7 x 7 = 49 = 1 mod 12)
@@ -41,10 +41,22 @@
     const Scales = root.Scales;
     const ctx = canvas.getContext('2d');
     canvas.style.touchAction = 'none';
+    canvas.style.userSelect = canvas.style.webkitUserSelect = 'none';     // holding a chord must not select text or open a cut/paste menu
+    canvas.style.webkitTouchCallout = 'none';
+    const noMenu = (e) => e.preventDefault();
+    canvas.addEventListener('contextmenu', noMenu);
+    canvas.addEventListener('selectstart', noMenu);
+    let locks = 0;
+    function lockSelect(on) {                                              // while a finger is down, nothing on the page can be selected
+      const st = root.document.documentElement.style;
+      locks = on ? locks + 1 : Math.max(0, locks - 1);
+      st.userSelect = st.webkitUserSelect = locks ? 'none' : '';
+      if (locks && root.getSelection) root.getSelection().removeAllRanges();
+    }
 
     let names = opts.noteNames || Scales.noteNamesFlat;
     let rootIdx = opts.root || 0, scaleId = opts.scale || 'ionian';
-    let bank = opts.bank === 'sevenths' ? 'sevenths' : 'triads';
+    let rows = (opts.rows || DEFAULT_ROWS).filter(q => Scales.QUALITIES[q]);
     let span = opts.span || 'auto';
     let chordSound = opts.chordSound !== false;
     let tid = 0;
@@ -54,14 +66,8 @@
     const chordsOfKey = () => Scales.diatonicChords(rootIdx, scaleId, names);
     const chordOf = (pc, qid) => Scales.chordOf(pc, qid, names, keyCtx());
     const Q = Scales.QUALITIES;
-
-    // the row of a bank that matches a chord's notes (by triad for the triads bank, by all four notes for sevenths)
-    function matchRow(b, triad, iv) {
-      const rows = ROWS[b];
-      return rows.find(q => (b === 'sevenths' ? Q[q].iv.join() === iv.join() : Q[q].iv.slice(0, 3).join() === triad.join())) ||
-             rows.find(q => Q[q].iv.slice(0, 3).join() === triad.join()) || rows[0];
-    }
-    const home = () => { const c = chordsOfKey()[0]; return { pc: c.root, qid: matchRow(bank, c.triad, c.intervals) }; };
+    const makeTarget = (pc, qid) => ({ kind: 'chord', pc, qid, chord: chordOf(pc, qid), key: pc + ':' + qid });
+    const home = () => { const c = chordsOfKey()[0]; return { pc: c.root, qid: rows.find(q => Q[q].iv.slice(0, 3).join() === c.triad.join()) || rows[0] }; };
     let sel = home();
 
     function emit(ev) { ev.time = (root.performance || Date).now(); if (opts.onEvent) opts.onEvent(ev); }
@@ -90,11 +96,11 @@
     function getMetrics() {
       const r = canvas.getBoundingClientRect();
       const W = r.width, H = r.height, gx = 6, gy = 6, top = 34, hdr = 18;
-      const win = getWindow(), n = ROWS[bank].length;
+      const win = getWindow(), n = rows.length;
       return {
         W, H, gx, gy, top, hdr, win, n,
         cw: (W - 2 * gx) / win.n, gridTop: top + hdr, ch: (H - gy - top - hdr) / n,
-        keyBtn: { x: 8, y: 6, w: 92, h: 22 }, bankBtn: { x: W - 8 - 92, y: 6, w: 92, h: 22 }
+        keyBtn: { x: 8, y: 6, w: 92, h: 22 }
       };
     }
     const inRect = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
@@ -102,11 +108,10 @@
     function targetAt(x, y, m) {
       const p = { x, y };
       if (inRect(p, m.keyBtn)) return { kind: 'key', key: 'key' };
-      if (inRect(p, m.bankBtn)) return { kind: 'bank', key: 'bank' };
       if (x < m.gx || x >= m.W - m.gx || y < m.gridTop || y >= m.H - m.gy) return null;
       const i = Math.floor((x - m.gx) / m.cw), r = m.n - 1 - Math.floor((y - m.gridTop) / m.ch);
-      const pc = pcAt((m.win.start + i) % 12), qid = ROWS[bank][r];
-      return { kind: 'chord', pc, qid, chord: chordOf(pc, qid), key: pc + ':' + qid };
+      const pc = pcAt((m.win.start + i) % 12), qid = rows[r];
+      return makeTarget(pc, qid);
     }
 
     // ---- theme ----
@@ -171,16 +176,18 @@
           ctx.font = '600 10px sans-serif';
           ctx.fillText(keyChord.numeral, x + w / 2, m.top + m.hdr / 2);
         }
-        ROWS[bank].forEach((qid, r) => {
+        rows.forEach((qid, r) => {
           const chord = chordOf(pc, qid), key = pc + ':' + qid;
           const y = m.gridTop + (m.n - 1 - r) * m.ch + 2, hh = m.ch - 4;
           const isCur = key === curKey, isDown = pressed.has(key), lit = isCur || isDown;
           const isHome = chord.inKey && chord.degree === 0;
           const g = isHome ? 1 : P.bright(dist);
+          const sh = (chord.inKey || lit) ? 0 : Math.min(w, hh) * 0.1;     // chords of the key (and the held one) fill their cell; the rest are a little smaller
+          const cx = x + sh, cy = y + sh, cw2 = w - 2 * sh, ch2 = hh - 2 * sh;
           ops.push({ lit, fn() {
             ctx.save();
             if (lit) { ctx.shadowColor = P.line(h, 95, 58, 0.5); ctx.shadowBlur = 14; }
-            pill(x, y, w, hh, 7);
+            pill(cx, cy, cw2, ch2, 7);
             let fill, stroke, lw = 1.4;
             if (isDown)         { fill = P.fill(h, 78, 40); stroke = P.line(h, 100, 88); lw = 2.4; }
             else if (isCur)     { fill = P.fill(h, 70, 30); stroke = P.line(h, 95, 76, 0.95); lw = 2.4; }
@@ -191,15 +198,14 @@
             ctx.restore();
             const label = chord.triadName;
             ctx.fillStyle = lit ? P.text(h, 30, 100) : (chord.inKey ? P.text(h, 55, 90) : P.text(P.hue, 22, 58));
-            ctx.font = '700 ' + Math.max(9, Math.min(15, (w - 4) / (Math.max(3, label.length) * 0.62))).toFixed(1) + 'px sans-serif';
-            ctx.fillText(label, x + w / 2, y + hh / 2 + 0.5);
+            ctx.font = '700 ' + Math.max(8, Math.min(15, ch2 * 0.6, (cw2 - 4) / (Math.max(3, label.length) * 0.62))).toFixed(1) + 'px sans-serif';
+            ctx.fillText(label, cx + cw2 / 2, cy + ch2 / 2 + 0.5);
           } });
         });
       }
       ops.sort((a, b) => (a.lit ? 1 : 0) - (b.lit ? 1 : 0)).forEach(o => o.fn());
 
       button(P, m.keyBtn, names[rootIdx] + ' ' + Scales.byId[scaleId].short, pressed.has('key'));
-      button(P, m.bankBtn, bank === 'triads' ? 'Triads' : 'Sevenths', pressed.has('bank'));
     }
 
     // ---- sound ----
@@ -233,17 +239,6 @@
     }
     function releaseAll() { touches.forEach(t => leave(t)); }
 
-    function setBank(b) {
-      if (b !== 'triads' && b !== 'sevenths') return;
-      if (b === bank) return;
-      releaseAll();
-      const c = chordOf(sel.pc, sel.qid);
-      bank = b;
-      sel = { pc: sel.pc, qid: matchRow(bank, c.triad, c.intervals) };
-      draw();
-      emitChord('bank');
-    }
-
     // ---- pointers ----
     function xy(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 
@@ -253,9 +248,10 @@
       if (touches.has(e.pointerId)) return;
       try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       const p = xy(e), target = targetAt(p.x, p.y, getMetrics());
-      const touch = { target: null, voices: [], evId: null, button: !!target && target.kind !== 'chord' };
+      const touch = { id: 'p' + e.pointerId, target: null, voices: [], evId: null, button: !!target && target.kind !== 'chord' };
       touches.set(e.pointerId, touch);
-      enter(touch, target, 'p' + e.pointerId);
+      lockSelect(true);
+      enter(touch, target, touch.id);
       if (touch.button) touch.target = target;
       draw();
     }
@@ -267,7 +263,7 @@
       if ((target ? target.key : null) === (touch.target ? touch.target.key : null)) return;
       leave(touch);
       touch.button = false;
-      enter(touch, target, 'p' + e.pointerId);
+      enter(touch, target, touch.id);
       draw();
     }
 
@@ -275,15 +271,14 @@
       const touch = touches.get(e.pointerId);
       if (!touch) return;
       touches.delete(e.pointerId);
+      lockSelect(false);
       leave(touch);
       const tapped = touch.button && e.type === 'pointerup' && touch.target;
       draw();
-      if (!tapped) return;
-      if (touch.target.kind === 'key' && opts.onKeyRequest) opts.onKeyRequest();
-      if (touch.target.kind === 'bank') setBank(bank === 'triads' ? 'sevenths' : 'triads');
+      if (tapped && touch.target.kind === 'key' && opts.onKeyRequest) opts.onKeyRequest();
     }
 
-    function onBlur() { releaseAll(); touches.clear(); draw(); }
+    function onBlur() { releaseAll(); touches.clear(); locks = 0; lockSelect(false); draw(); }
 
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
@@ -305,7 +300,7 @@
     const offTheme = root.Theme ? root.Theme.subscribe(() => draw()) : null;
 
     const api = {
-      canvas, redraw: draw, resize, releaseAll, setBank,
+      canvas, redraw: draw, resize, releaseAll,
 
       setKey(r, id) {
         if (r === rootIdx && id === scaleId) return;
@@ -320,7 +315,7 @@
         if (o.noteNames) names = o.noteNames;
         if (o.span) span = o.span;
         if (typeof o.chordSound === 'boolean') { chordSound = o.chordSound; if (!chordSound) releaseAll(); }
-        if (o.bank) setBank(o.bank);
+        if (o.rows) rows = o.rows.filter(q => Q[q]);
         draw();
       },
 
@@ -330,7 +325,7 @@
 
       pressChord(id, pc, qid) {
         if (!Q[qid] || touches.has(id)) return;
-        const touch = { target: null, voices: [], evId: null, button: false };
+        const touch = { id: String(id), target: null, voices: [], evId: null, button: false };
         touches.set(id, touch);
         enter(touch, { kind: 'chord', pc, qid, chord: chordOf(pc, qid), key: pc + ':' + qid }, String(id));
         draw();
@@ -353,6 +348,9 @@
         root.removeEventListener('pointerup', onUp);
         root.removeEventListener('blur', onBlur);
         root.removeEventListener('resize', onWinResize);
+        canvas.removeEventListener('contextmenu', noMenu);
+        canvas.removeEventListener('selectstart', noMenu);
+        locks = 0; lockSelect(false);
         if (offTheme) offTheme();
       }
     };
@@ -361,5 +359,5 @@
     return api;
   }
 
-  root.ChordBoard = { mount, rows: ROWS };
+  root.ChordBoard = { mount, rows: DEFAULT_ROWS };
 })(typeof window !== 'undefined' ? window : this);
