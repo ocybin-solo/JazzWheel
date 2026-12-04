@@ -1,4 +1,4 @@
-/* wheel.js — the chord wheel as a drop-in part: three rings (minor triads, major triads, 12 notes) on a canvas.
+/* wheel.js — the chord wheel as a drop-in part: two chord rings (minor and major triads) on a canvas.
  *
  *   <script src="scales.js"></script>
  *   <script src="theme.js"></script>            (optional: the look shared with key-menu.js and the page)
@@ -16,15 +16,20 @@
  *     chordTone: () => tone, noteTone: () => tone, noteSustain: () => 0.6,    // tone objects (or functions returning them)
  *     onChord(sel) { },                         // the current chord changed: sel = { deg, parallel, chord, reason }
  *     onEvent(ev) { },                          // every press / release, for recording (see below)
- *     onHubTap() { }                            // the center hub was tapped (open a key menu, say)
  *   });
  *
- *   wheel.setKey(root, scaleId)       wheel.configure({ order, chordSound, size, noteNames, holdNumbers })
+ *   wheel.setKey(root, scaleId)       wheel.configure({ order, chordSound, size, noteNames, holdNumbers, octave })
  *   wheel.setTheme({ ... })           per-wheel look overrides
  *   wheel.getChord()                  the current chord object (the last one touched; it stays after release)
  *   wheel.getSelection()              { deg, parallel }          wheel.setSelection(deg, parallel)
  *   wheel.pressChord(id, deg, parallel)  /  wheel.release(id)    hold a chord from code or the keyboard
  *   wheel.releaseAll()   wheel.resize()   wheel.redraw()   wheel.destroy()
+ *   wheel.getOctave() / wheel.setOctave(n)   the octave shift of every chord on the wheel (-2..+2, 0 = chords in C3..B3)
+ *
+ * The octave radial: a slice at the bottom of the wheel. Its inner button (arrow up) raises the octave of the next
+ * chords you play; its outer button (arrow down, with the current shift written in it) lowers it. Tapping it makes
+ * no sound; it only changes the chords pressed after it.
+ *     opts.onOctave(n) is called whenever the shift changes.
  *
  * Events (onEvent): { type: 'chordOn' | 'chordOff' | 'noteOn' | 'noteOff', id, time, ... }
  *   chordOn  adds deg, parallel, root, name, midis      noteOn  adds pc, midi
@@ -34,6 +39,8 @@
   'use strict';
 
   const POS_STEP = Math.PI / 6;
+  const OCT_MIN = -2, OCT_MAX = 2;   // octave shift range of the chords
+  const WEDGE = 1.5;                 // width of the octave radial, in note positions (1.5 = 45 degrees)
   const FLAT = '\u266D', SHARP = '\u266F';
   const FALLBACK_THEME = { base: 'dark', hueMode: 'key', hue: 210, shading: 'distance', chordAccent: 'amber', holdNumbers: false };
   const CHORD_NUM = { 0: '1', 3: '\u266D3', 4: '3', 6: '\u266D5', 7: '5', 8: '\u266F5', 10: '\u266D7', 11: '7' };
@@ -54,8 +61,9 @@
     let chordSound = opts.chordSound !== false;
     let size = opts.size || 0.9;
     let selDeg = 0, selParallel = false;
+    let octShift = 0;              // octave shift applied to the next chords pressed
     let tid = 0;
-    const touches = new Map();     // pointer id (or 'k:Digit1', ...) -> { target, voices, hubTap, evId }
+    const touches = new Map();     // pointer id (or 'k:Digit1', ...) -> { target, voices, evId }
 
     // ---- theory ----
     const chordsOfKey = () => Scales.diatonicChords(rootIdx, scaleId, names);
@@ -84,22 +92,46 @@
       const rect = canvas.getBoundingClientRect();
       const cx = rect.width / 2, cy = rect.height / 2;
       const maxR = (Math.min(cx, cy) - 8) * size;
-      // hub (key) | minor triads | major triads | notes
-      return { width: rect.width, height: rect.height, cx, cy, maxR, hubR: maxR * 0.17, r1: maxR * 0.44, r2: maxR * 0.72 };
+      // Two playable chord rings fill the wheel: inner = parallel/minor quality, outer = major quality.
+      return { width: rect.width, height: rect.height, cx, cy, maxR, r1: maxR * 0.48 };
     }
 
+    const wrap12 = (x) => ((x % 12) + 12) % 12;
+
+    // Each slice gets p0..p1 (its share of the note positions) and a0..a1 (where it is drawn).
+    //   chromatic: a slice runs halfway to each neighbouring chord root, so it sits under its own root.
+    //   fifths:    the chords' roots are bunched on one side of the circle, so "halfway to the neighbour" would
+    //              hand almost the whole empty far side to the two end chords (that was the lopsided slices).
+    //              Instead every chord gets an equal slice, in circle-of-fifths order, the tonic near the top.
+    // The octave radial then takes WEDGE positions at the bottom and the chord slices share what is left.
     function getSlices() {
       const items = chordsOfKey().map((chord, deg) => ({
-        deg, chord, pos: posOfRel((((chord.root - rootIdx) % 12) + 12) % 12)
+        deg, chord, pos: posOfRel(wrap12(chord.root - rootIdx))
       }));
-      items.sort((a, b) => a.pos - b.pos);
       const n = items.length;
-      items.forEach((it, i) => {
-        const prev = items[(i + n - 1) % n], next = items[(i + 1) % n];
-        const pp = prev.pos < it.pos ? prev.pos : prev.pos - 12;
-        const np = next.pos > it.pos ? next.pos : next.pos + 12;
-        it.p0 = (pp + it.pos) / 2;   // the slice runs halfway to each neighbouring chord root
-        it.p1 = (it.pos + np) / 2;
+      if (order === 'fifths') {
+        items.forEach(it => { it.sp = it.pos > 6 ? it.pos - 12 : it.pos; });   // signed: IV is -1, V is +1
+        items.sort((a, b) => a.sp - b.sp);
+        const w = 12 / n, ti = Math.max(0, items.findIndex(it => it.pos === 0));
+        items.forEach((it, i) => { it.p0 = (i - ti) * w - w / 2; it.p1 = (i - ti) * w + w / 2; });
+      } else {
+        items.sort((a, b) => a.pos - b.pos);
+        items.forEach((it, i) => {
+          const prev = items[(i + n - 1) % n], next = items[(i + 1) % n];
+          const pp = prev.pos < it.pos ? prev.pos : prev.pos - 12;
+          const np = next.pos > it.pos ? next.pos : next.pos + 12;
+          it.p0 = (pp + it.pos) / 2;   // the slice runs halfway to each neighbouring chord root
+          it.p1 = (it.pos + np) / 2;
+        });
+      }
+      // open the gap for the octave radial at the slice boundary nearest the bottom (position 6)
+      let cut = items[0].p0;
+      items.forEach(it => { if (circDist(it.p0, 6) < circDist(cut, 6)) cut = it.p0; });
+      const k = (12 - WEDGE) / 12, start = 6 + WEDGE / 2;
+      items.forEach(it => {
+        const q0 = cut + wrap12(it.p0 - cut), q1 = q0 + (it.p1 - it.p0);
+        it.a0 = start + (q0 - cut) * k;
+        it.a1 = start + (q1 - cut) * k;
       });
       return items;
     }
@@ -110,18 +142,28 @@
       return { kind: 'chord', deg, parallel, chord, key: 'c:' + deg + (parallel ? 'p' : 'd') };
     }
 
+    function octTarget(dir) {
+      return { kind: 'oct', dir, key: dir > 0 ? 'o:up' : 'o:dn' };
+    }
+
+    function setOctave(n) {
+      n = Math.max(OCT_MIN, Math.min(OCT_MAX, Math.round(Number(n) || 0)));
+      if (n === octShift) return;
+      octShift = n;
+      draw();
+      if (opts.onOctave) opts.onOctave(octShift);
+    }
+
     function targetAt(x, y, m) {
       const dx = x - m.cx, dy = y - m.cy, dist = Math.hypot(dx, dy);
-      if (dist <= m.hubR) return { kind: 'hub', key: 'hub' };
       if (dist > m.maxR) return null;
       let pos = (Math.atan2(dy, dx) + Math.PI / 2) / POS_STEP;
-      pos = ((pos % 12) + 12) % 12;
-      if (dist >= m.r2) {
-        const p = Math.floor(pos + 0.5) % 12;
-        return { kind: 'note', pos: p, pc: (rootIdx + relOfPos(p)) % 12, key: 'n:' + p };
-      }
+      pos = wrap12(pos);
+      if (circDist(pos, 6) < WEDGE / 2) return octTarget(dist < m.r1 ? 1 : -1);   // the octave radial
       let best = null;
-      getSlices().forEach(s => { if (!best || circDist(pos, s.pos) < circDist(pos, best.pos)) best = s; });
+      const slices = getSlices();
+      slices.forEach(sl => { if (!best && wrap12(pos - sl.a0) <= sl.a1 - sl.a0) best = sl; });
+      if (!best) best = slices[0];
       const ring = dist < m.r1 ? 'minor' : 'major';
       const parallel = (ring === 'minor') !== (best.chord.triad[1] === 3);
       return chordTarget(best.deg, parallel);
@@ -198,28 +240,6 @@
 
     const holdRect = (m) => ({ x: 8, y: m.height - 28, w: 82, h: 20 });
 
-    function drawHub(m, P, line1, line2) {
-      ctx.save();
-      ctx.shadowColor = P.line(P.hue, 95, 58, 0.55);
-      ctx.shadowBlur = 16;
-      ctx.beginPath();
-      ctx.arc(m.cx, m.cy, m.hubR, 0, Math.PI * 2);
-      ctx.fillStyle = P.fill(P.hue, 64, 22);
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = P.line(P.hue, 95, 76, 0.9);
-      ctx.stroke();
-      ctx.restore();
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = P.light ? '#0b1220' : '#ffffff';
-      ctx.font = '700 13px sans-serif';
-      ctx.fillText(line1, m.cx, m.cy - 6);
-      ctx.fillStyle = P.text(P.hue, 95, 84);
-      ctx.font = '600 8px sans-serif';
-      ctx.fillText(line2, m.cx, m.cy + 8);
-    }
-
     function drawHoldButton(m, P, on) {
       const r = holdRect(m);
       pill(r.x, r.y, r.w, r.h, 10);
@@ -246,34 +266,25 @@
 
       const t = theme();
       const P = makePalette(t, Scales.hue(scaleId));
-      const hue = P.hue, light = P.light, ch = P.chordHue;
-      const U = Math.max(0.6, Math.min(1.8, (m.maxR - m.r2) / 41));    // scale of the text on the note ring
-
+      const hue = P.hue;
       const pressed = new Set();
-      let chordHeld = false;
-      touches.forEach(tc => {
-        if (!tc.target) return;
-        pressed.add(tc.target.key);
-        if (tc.target.kind === 'chord') chordHeld = true;
-      });
+      touches.forEach(tc => { if (tc.target) pressed.add(tc.target.key); });
       const curKey = 'c:' + selDeg + (selParallel ? 'p' : 'd');
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
 
-      // --- the two triad rings (lit ones are drawn last so their glow is not painted over) ---
+      // The two chord rings now occupy the whole wheel: parallel/minor inside, in-key/major outside.
       const ops = [];
       getSlices().forEach(sl => {
-        const a0 = posAngle(sl.p0), a1 = posAngle(sl.p1), midA = (a0 + a1) / 2;
+        const a0 = posAngle(sl.a0), a1 = posAngle(sl.a1), midA = (a0 + a1) / 2;
         const baseMinor = sl.chord.triad[1] === 3;
         ['minor', 'major'].forEach(ring => {
           const isMinor = ring === 'minor';
-          const parallel = isMinor !== baseMinor;           // not the chord that is in the key
+          const parallel = isMinor !== baseMinor;
           const key = 'c:' + sl.deg + (parallel ? 'p' : 'd');
           const chord = parallel ? Scales.parallelOf(sl.chord, names) : sl.chord;
-          const rIn = isMinor ? m.hubR : m.r1, rOut = isMinor ? m.r1 : m.r2;
+          const rIn = isMinor ? 0 : m.r1, rOut = isMinor ? m.r1 : m.maxR;
           const isCur = key === curKey, isDown = pressed.has(key), lit = isCur || isDown;
           const h = P.hueAt(sl.pos);
-          const g = (sl.pos === 0 && !parallel) ? 1 : P.bright(sl.pos);     // home chord always shows in the key colour
+          const g = (sl.pos === 0 && !parallel) ? 1 : P.bright(sl.pos);
 
           ops.push({ lit, fn() {
             let fill, stroke, lw = 1.4;
@@ -295,141 +306,56 @@
           } });
         });
       });
+      // The octave radial: inner ring = octave up (arrow up), outer ring = octave down (arrow down + the current shift)
+      const w0 = posAngle(6 - WEDGE / 2), w1 = posAngle(6 + WEDGE / 2), wMid = posAngle(6);
+      [{ dir: -1, key: 'o:dn', rIn: m.r1, rOut: m.maxR }, { dir: 1, key: 'o:up', rIn: 0, rOut: m.r1 }].forEach(b => {
+        const atLimit = octShift + b.dir > OCT_MAX || octShift + b.dir < OCT_MIN;
+        const lit = pressed.has(b.key) && !atLimit;
+        ops.push({ lit, fn() {
+          let fill, stroke, lw = 1.4;
+          if (lit)          { fill = P.fill(hue, 60, 32); stroke = P.line(hue, 95, 80); lw = 2.4; }
+          else if (atLimit) { fill = P.fill(hue, 12, 6); stroke = P.line(hue, 15, 30, 0.3); }
+          else              { fill = P.fill(hue, 32, b.dir > 0 ? 12 : 15); stroke = P.line(hue, 55, 55, 0.6); }
+          if (lit) glowSlice(m, b.rIn, b.rOut, w0, w1, fill, stroke, lw, P.line(hue, 95, 62, 0.5), 14);
+          else annularSlice(m, b.rIn, b.rOut, w0, w1, fill, stroke, lw);
+          const midR = b.dir < 0 ? (b.rIn + b.rOut) / 2 : b.rOut * 0.6;
+          const tx = m.cx + Math.cos(wMid) * midR, ty = m.cy + Math.sin(wMid) * midR;
+          const dim = atLimit ? 0.4 : 1;
+          const big = b.dir < 0;   // the outer (bottom) button is the roomy one: it carries the current shift
+          ctx.fillStyle = lit ? P.text(hue, 30, 100) : P.text(hue, 40, 78, dim);
+          ctx.font = '700 13px sans-serif';
+          ctx.fillText(b.dir > 0 ? '\u25B2' : '\u25BC', tx, ty - (big ? 10 : 6));
+          ctx.fillStyle = lit ? P.text(hue, 30, 96) : P.text(hue, big ? 45 : 30, big ? 84 : 66, big ? 1 : dim);
+          ctx.font = '700 ' + (big ? 17 : 8.5) + 'px sans-serif';
+          const shiftTxt = octShift > 0 ? '+' + octShift : (octShift < 0 ? '\u2212' + (-octShift) : '0');
+          ctx.fillText(big ? shiftTxt : 'OCT', tx, ty + (big ? 8 : 8));
+        } });
+      });
       ops.sort((a, b) => (a.lit ? 1 : 0) - (b.lit ? 1 : 0)).forEach(o => o.fn());
 
-      // --- the note ring: 12 notes; notes outside the key are black (white on a light page) with the letter in a circle ---
-      const cur = currentChord();
-      const numByRel = new Map();
-      chordIntervals(cur).forEach(iv => {
-        numByRel.set((((cur.root - rootIdx) % 12) + 12 + iv) % 12, CHORD_NUM[iv] || '');
-      });
-      const scaleIv = Scales.byId[scaleId].intervals;
-      const showChord = !t.holdNumbers || chordHeld;      // hold-only mode: chord highlights exist only while a chord is held
-      const noteOps = [];
-
-      for (let p = 0; p < 12; p++) {
-        const rel = relOfPos(p);
-        const pc = (rootIdx + rel) % 12;
-        const inScale = scaleIv.includes(rel);
-        const num = numByRel.get(rel);
-        const chordLit = num !== undefined && showChord;
-        const isDown = pressed.has('n:' + p);
-        const isTonic = rel === 0;
-        const full = inScale || chordLit || isDown;
-        const a0 = posAngle(p - 0.5), a1 = posAngle(p + 0.5), midA = posAngle(p);
-        const h = P.hueAt(p), g = isTonic ? 1 : P.bright(p);
-        const roman = romanFor(rel, scaleIv);
-        const rIn = m.r2, H = m.maxR - rIn;
-        const midR = (rIn + m.maxR) / 2;
-        const tx = m.cx + Math.cos(midA) * midR, ty = m.cy + Math.sin(midA) * midR;
-
-        if (!full) {
-          // out of the key: one solid piece, a line across its middle, the letter in a circle on that line
-          noteOps.push({ lit: false, fn() {
-            const fill = light ? '#ffffff' : '#06080d', edge = light ? '#cfd6e4' : '#1c2438';
-            annularSlice(m, rIn, m.maxR, a0, a1, fill, edge, 1.4);
-            const lineR = midR, pad = 0.05;
-            ctx.beginPath();
-            ctx.arc(m.cx, m.cy, lineR, a0 + pad, a1 - pad);
-            ctx.lineWidth = 1;
-            ctx.strokeStyle = light ? '#b8c2d6' : '#2a3550';
-            ctx.stroke();
-            const rc = Math.max(7, Math.min(H * 0.27, lineR * (a1 - a0) * 0.35));
-            ctx.beginPath();
-            ctx.arc(tx, ty, rc, 0, Math.PI * 2);
-            ctx.fillStyle = fill;
-            ctx.fill();
-            ctx.lineWidth = 1.2;
-            ctx.strokeStyle = light ? '#94a3b8' : '#3a4766';
-            ctx.stroke();
-            ctx.fillStyle = light ? '#1e293b' : '#aab5cc';
-            ctx.font = '700 ' + Math.max(8, Math.min(rc * 1.05, 13 * U)).toFixed(1) + 'px sans-serif';
-            ctx.fillText(names[pc], tx, ty + 0.5);
-            // roman numeral, with a halo so the dividing line never runs through it
-            ctx.font = '600 ' + (7 * U).toFixed(1) + 'px sans-serif';
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = fill;
-            ctx.strokeText(roman, tx, ty + rc + 5 * U);
-            ctx.fillStyle = light ? '#64748b' : '#566178';
-            ctx.fillText(roman, tx, ty + rc + 5 * U);
-          } });
-          continue;
-        }
-
-        const lit = isDown || isTonic || chordLit;
-        noteOps.push({ lit, fn() {
-          let fill, stroke, lw = 1.4, glow = null;
-          let main, sub;
-          if (isDown) {
-            fill = light ? '#0f172a' : '#f8fafc'; stroke = light ? '#000000' : '#ffffff'; lw = 2.2;
-            main = light ? '#f8fafc' : '#0f172a'; sub = light ? '#94a3b8' : '#475569';
-          } else if (isTonic) {
-            // the active key: same colours as the centre cell of the key menu
-            fill = P.fill(hue, 64, 22); stroke = P.line(hue, 95, 76, 0.9); lw = 2.6; glow = P.line(hue, 95, 58, 0.55);
-            main = P.text(hue, 82, 95); sub = P.text(hue, 70, 80);
-          } else if (chordLit) {
-            fill = chordHeld ? P.fill(ch, 90, 44) : P.fill(ch, 80, 22); stroke = P.line(ch, 95, 62);
-            main = chordHeld ? P.text(ch, 100, 96) : P.text(ch, 90, 80);
-            sub = chordHeld ? P.text(ch, 80, 88) : P.text(ch, 60, 70);
-          } else {
-            fill = P.fill(h, 40 + 24 * g, 10 + 13 * g); stroke = P.line(h, 75, 56 + 14 * g, 0.28 + 0.5 * g);
-            main = P.text(h, 75, 78 + 12 * g); sub = P.text(h, 40, 62 + 10 * g);
-          }
-          if (glow) glowSlice(m, rIn, m.maxR, a0, a1, fill, stroke, lw, glow, 14); else annularSlice(m, rIn, m.maxR, a0, a1, fill, stroke, lw);
-          if (chordLit && (isTonic || isDown)) {
-            // the key / pressed colour wins the cell; a thin chord-colour frame inside shows it is also in the chord
-            annularSlice(m, rIn + 3, m.maxR - 3, a0 + 0.03, a1 - 0.03, 'rgba(0,0,0,0)', P.line(ch, 95, 62), 1.8);
-          }
-
-          ctx.fillStyle = main;
-          ctx.font = (isTonic ? 800 : 700) + ' ' + (13 * U).toFixed(1) + 'px sans-serif';
-          ctx.fillText(names[pc], tx, ty + (chordLit ? -12.5 : -6) * U);
-          ctx.fillStyle = sub;
-          ctx.font = '600 ' + (8 * U).toFixed(1) + 'px sans-serif';
-          ctx.fillText(roman, tx, ty + (chordLit ? 0.5 : 8) * U);
-          if (chordLit) {
-            // the chord number (1 3 5 7) in a small badge, only while the chord is highlighted
-            const by = ty + 13 * U;
-            ctx.beginPath();
-            ctx.arc(tx, by, 6.4 * U, 0, Math.PI * 2);
-            ctx.fillStyle = P.fill(ch, 85, 10);
-            ctx.fill();
-            ctx.lineWidth = 1.2;
-            ctx.strokeStyle = P.line(ch, 95, 60);
-            ctx.stroke();
-            ctx.fillStyle = P.text(ch, 100, 78);
-            ctx.font = '800 ' + (8.5 * U).toFixed(1) + 'px sans-serif';
-            ctx.fillText(num, tx, by + 0.5);
-          }
-        } });
-      }
-      noteOps.sort((a, b) => (a.lit ? 1 : 0) - (b.lit ? 1 : 0)).forEach(o => o.fn());
-
-      // ring edges
-      [m.r1, m.r2].forEach(r => {
-        ctx.beginPath();
-        ctx.arc(m.cx, m.cy, r, 0, Math.PI * 2);
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = P.line(hue, 45, 38, 0.55);
-        ctx.stroke();
-      });
-
-      // hub shows the key (tap it: onHubTap)
-      drawHub(m, P, names[rootIdx], Scales.byId[scaleId].short.toUpperCase());
+      ctx.beginPath();
+      ctx.arc(m.cx, m.cy, m.r1, 0, Math.PI * 2);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = P.line(hue, 45, 38, 0.55);
+      ctx.stroke();
       if (opts.holdButton !== false) drawHoldButton(m, P, !!t.holdNumbers);
     }
 
     // ---- playing ----
     function chordMidis(chord) {
-      const base = 48 + (((chord.root - 48) % 12) + 12) % 12;   // chord sits in C3..B3 (+ its tones above)
+      const base = 48 + octShift * 12 + (((chord.root - 48) % 12) + 12) % 12;   // C3..B3 (+ its tones above), moved by the octave radial
       return chordIntervals(chord).map(iv => base + iv);
     }
 
-    function enter(touch, target, id) {
+    function enter(touch, target, id, fromDown) {
       touch.target = target;
       touch.voices = [];
       touch.evId = null;
       if (!target) return;
+      if (target.kind === 'oct') {                     // a tap on the octave radial: no sound, just the shift
+        if (fromDown) setOctave(octShift + target.dir);   // sliding across it does not step the octave
+        return;
+      }
       const evId = id + '#' + (++tid);
       if (target.kind === 'chord') {
         selDeg = target.deg;
@@ -481,9 +407,9 @@
       }
       try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
       const target = targetAt(p.x, p.y, getMetrics());
-      const touch = { target: null, voices: [], hubTap: !!target && target.kind === 'hub', evId: null };
+      const touch = { target: null, voices: [], evId: null };
       touches.set(e.pointerId, touch);
-      enter(touch, target, 'p' + e.pointerId);
+      enter(touch, target, 'p' + e.pointerId, true);
       draw();
     }
 
@@ -494,7 +420,6 @@
       const target = targetAt(p.x, p.y, getMetrics());
       if ((target ? target.key : null) === (touch.target ? touch.target.key : null)) return;
       leave(touch);
-      touch.hubTap = false;
       enter(touch, target, 'p' + e.pointerId);
       draw();
     }
@@ -504,9 +429,7 @@
       if (!touch) return;
       touches.delete(e.pointerId);
       leave(touch);
-      const tapped = touch.hubTap && e.type === 'pointerup' && touch.target && touch.target.kind === 'hub';
       draw();
-      if (tapped && opts.onHubTap) opts.onHubTap();
     }
 
     function onBlur() { releaseAll(); touches.clear(); draw(); }
@@ -556,11 +479,15 @@
         }
         if (o.size) size = o.size;
         if (typeof o.holdNumbers === 'boolean') setHold(o.holdNumbers);
+        if (typeof o.octave === 'number') octShift = Math.max(OCT_MIN, Math.min(OCT_MAX, Math.round(o.octave)));
         draw();
       },
 
       // per-wheel look overrides (see theme.js for the settings); the shared Theme still applies to the rest
       setTheme(o) { opts.theme = Object.assign({}, opts.theme || {}, o); draw(); },
+
+      getOctave: () => octShift,
+      setOctave,
 
       getChord: currentChord,
       getSelection: () => ({ deg: selDeg, parallel: selParallel }),
@@ -574,7 +501,7 @@
       // hold a chord button from code or the keyboard; id pairs it with release(id)
       pressChord(id, deg, parallel) {
         if (deg >= chordCount() || touches.has(id)) return;
-        const touch = { target: null, voices: [], hubTap: false, evId: null };
+        const touch = { target: null, voices: [], evId: null };
         touches.set(id, touch);
         enter(touch, chordTarget(deg, !!parallel), id);
         draw();

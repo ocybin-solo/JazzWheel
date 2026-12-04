@@ -23,6 +23,9 @@
  *   noteNames:  ['C','Db',...]        (only for chordRows)
  * }
  *
+ * Chord-quality columns (id starts with 'q'): a fixed chord type built on the current chord's root, whatever
+ * quality that chord has (half-dim, dim7, aug7, sus2, sus4, 7b5, 6, m6, ...). They are listed in QUALITIES below.
+ *
  * A column is plain data (id, label, color, frame) plus one branch in notes(): to add your own column,
  * add it to the catalog and give it a pattern there.
  */
@@ -32,9 +35,31 @@
   const Scales = root.Scales;
   const mod12 = (n) => ((n % 12) + 12) % 12;
 
+  // Chord types as semitones above the root, in ascending order inside one octave (so the column repeats cleanly).
+  // Note: half-diminished and m7b5 are the same chord, so it is listed once.
+  const QUALITIES = [
+    { id: 'qHalfDim',  label: 'Half-dim \u00F87 (m7\u266D5)', color: '#f472b6', iv: [0, 3, 6, 10] },
+    { id: 'qDim7',     label: 'Full dim \u00B07',              color: '#ec4899', iv: [0, 3, 6, 9] },
+    { id: 'qAug7',     label: 'Aug7 (7\u266F5)',               color: '#fbbf24', iv: [0, 4, 8, 10] },
+    { id: 'qMaj7s5',   label: 'Maj7\u266F5',                   color: '#facc15', iv: [0, 4, 8, 11] },
+    { id: 'qSus2',     label: 'Sus2',                          color: '#fb923c', iv: [0, 2, 7] },
+    { id: 'qSus4',     label: 'Sus4 (triad)',                  color: '#f97316', iv: [0, 5, 7] },
+    { id: 'q7b5',      label: '7\u266D5',                      color: '#f87171', iv: [0, 4, 6, 10] },
+    { id: 'qMaj6',     label: '6',                             color: '#a3e635', iv: [0, 4, 7, 9] },
+    { id: 'qMin6',     label: 'm6',                            color: '#84cc16', iv: [0, 3, 7, 9] },
+    { id: 'q69',       label: '6/9',                           color: '#bef264', iv: [0, 2, 4, 7, 9] },
+    { id: 'qMinMaj7',  label: 'm(maj7)',                       color: '#c084fc', iv: [0, 3, 7, 11] },
+    { id: 'q7b9',      label: '7\u266D9',                      color: '#fb7185', iv: [0, 1, 4, 7, 10] },
+    { id: 'q7s9',      label: '7\u266F9',                      color: '#e879f9', iv: [0, 3, 4, 7, 10] },
+    { id: 'q7s11',     label: '7\u266F11',                     color: '#22d3ee', iv: [0, 4, 6, 7, 10] }
+  ];
+  const QUALITY_IV = {};
+  QUALITIES.forEach(q => { QUALITY_IV[q.id] = q.iv; });
+
   const catalog = [
     { id: 'core1357', label: '1-3-5-7',      color: '#38bdf8' }, // pure 4-note chord tones per octave (no top cap)
     { id: 'color911', label: '9-11-13-8',    color: '#34d399' }, // pure extensions + octave root, pitch-aligned with 1-3-5-7
+    { id: 'color246', label: '2-4-6',        color: '#4ade80' }, // 3 repeating extensions per octave: 9th-11th-13th (no octave root)
     { id: 'bass1357', label: 'Bass 1-3-5-7', color: '#f59e0b' }, // interlocking chord tones 1 octave lower
     { id: 'bass911',  label: 'Bass 9-11-8',  color: '#fb923c' }, // interlocking extensions + octave 1 octave lower
     { id: 'triad',    label: 'Triad',        color: '#a78bfa' },
@@ -54,12 +79,15 @@
     { id: 'pentMin',  label: 'Key Pent Min',   color: '#67e8f9', frame: 'key' },
     { id: 'bluesMaj', label: 'Key Maj Blues',  color: '#93c5fd', frame: 'key' },
     { id: 'bluesMin', label: 'Key Min Blues',  color: '#fda4af', frame: 'key' },
+    { id: 'blackNotes', label: 'Black Notes',   color: '#94a3b8', frame: 'key' }, // every note outside the key's scale
     // CHORD-relative scales: built on the root of the current chord
     { id: 'chScale',    label: 'Chord Scale',     color: '#a5b4fc', frame: 'chord' }, // the key's notes, started on the chord's root (its mode)
     { id: 'chPentMaj',  label: 'Chord Pent Maj',  color: '#bbf7d0', frame: 'chord' },
     { id: 'chPentMin',  label: 'Chord Pent Min',  color: '#a5f3fc', frame: 'chord' },
     { id: 'chBluesMaj', label: 'Chord Maj Blues', color: '#bfdbfe', frame: 'chord' },
     { id: 'chBluesMin', label: 'Chord Min Blues', color: '#fecdd3', frame: 'chord' },
+    // CHORD-QUALITY columns: a fixed chord type on the current chord's root (generated from QUALITIES, see below)
+    ...QUALITIES.map(q => ({ id: q.id, label: q.label, color: q.color, frame: 'chord' })),
     // Chord columns: hold a finger to sustain the chord; each row is an inversion
     { id: 'cTriad',   label: 'Triad',     color: '#a78bfa', chord: true },
     { id: 'c7',       label: '7th',       color: '#38bdf8', chord: true },
@@ -71,9 +99,11 @@
   catalog.forEach(c => { byId[c.id] = c; });
 
   const presets = {
+    default:   ['core1357', 'color246', 'blackNotes', 'c7'],   // what the page opens with
     arpchord:  ['core1357', 'color911', 'c7'],
     arpeggio:  ['core1357', 'color911'],
     arpbass:   ['bass1357', 'bass911', 'core1357', 'color911'],
+    chordtypes: ['qHalfDim', 'qDim7', 'qAug7', 'qSus2', 'qSus4', 'qMaj6'],
     standard:  ['triad', 'base', 'ext9', 'dim7'],
     jazz:      ['triad', 'base', 'ext9', 'ext13', 'sus4'],
     full:      ['triad', 'base', 'ext9', 'ext13', 'dim7', 'aug', 'sus4']
@@ -159,9 +189,23 @@
       // Pure 9-11-13-8 per octave in strict ascending pitch order (rows 1..4 = 9, 11, 13, 8)
       pattern = [colors.ninth, colors.eleventh, colors.thirteenth, 12];
       capTopOctave = false;
+    } else if (fretType === 'color246') {
+      // 3 repeating notes per octave: 2 - 4 - 6 above the chord root (9th, 11th, 13th), ascending, no octave cap
+      pattern = [colors.ninth, colors.eleventh, colors.thirteenth];
+      capTopOctave = false;
+    } else if (QUALITY_IV[fretType]) {
+      // fixed chord type on the current chord's root (half-dim, dim7, aug7, sus2, sus4, 7b5, 6, ...)
+      pattern = QUALITY_IV[fretType];
     } else if (fretType === 'scale') {
       baseMidi = octBase + ctx.root;
       pattern = Scales.byId[ctx.scaleId].intervals;
+    } else if (fretType === 'blackNotes') {
+      // the notes the scale does not use ("black notes"), from the key's tonic upward
+      baseMidi = octBase + ctx.root;
+      const inScale = Scales.byId[ctx.scaleId].intervals.map(mod12);
+      pattern = [];
+      for (let iv = 1; iv < 12; iv++) if (!inScale.includes(iv)) pattern.push(iv);
+      if (!pattern.length) pattern = [0];
     } else if (KEY_NOTE_SCALE[fretType]) {
       // key-relative pentatonic / blues: always from the key's tonic
       baseMidi = octBase + ctx.root;
@@ -259,5 +303,5 @@
     return keyNumeral(midi, col.id, ctx);
   }
 
-  root.Columns = { catalog, byId, presets, notes, chordRows, label, frame, degreeLabel, colorOffsets };
+  root.Columns = { catalog, byId, presets, qualities: QUALITIES, notes, chordRows, label, frame, degreeLabel, colorOffsets };
 })(typeof window !== 'undefined' ? window : this);
